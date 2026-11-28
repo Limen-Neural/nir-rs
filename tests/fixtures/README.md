@@ -13,7 +13,7 @@ interpreter is needed to build, test, or use this crate.
 | Source commit | `7883c3c85f1be27ed113ccc9e8d6ab47ab541df4` |
 | License of `.nir` files | BSD 3-Clause (see below) |
 | Modified? | **No** — byte-identical copies of upstream paper artifacts |
-| Producing NIR package version | Embedded `/version` is `0.1.1` for most paper files; `lif_rockpool.nir` is `0.2.0` |
+| Embedded NIR `/version` | `lif_norse.nir` is `0.1.1`; the other seven paper files are `0.2.0`. See the [Python 1.0.8 load matrix](../../COMPATIBILITY.md#python-108-load-matrix-for-the-paper-corpus). |
 
 Machine-readable catalog: [`MANIFEST.toml`](MANIFEST.toml).
 

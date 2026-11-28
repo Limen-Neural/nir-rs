@@ -32,6 +32,41 @@ automatically supported until fixtures (and tests) are updated.
 Provenance, SHAs, MANIFEST, and real-vs-synthetic coverage checklist:
 [`tests/fixtures/README.md`](tests/fixtures/README.md).
 
+### Python 1.0.8 load matrix for the paper corpus
+
+Measured on the eight unmodified paper fixtures in
+[`tests/fixtures/`](tests/fixtures/README.md), using Python `nir==1.0.8`
+and the Rust HDF5 reader. Rust `read` decodes; `validate_structure` is a
+separate graph check and does not infer or check tensor shapes.
+
+| Paper fixture | Embedded `/version` | Python `type_check=True` | Python `type_check=False` | Rust `read` | Rust `validate_structure` |
+|---------------|---------------------|--------------------------|---------------------------|-------------|---------------------------|
+| `lif_norse.nir` | 0.1.1 | Pass | Pass | Pass | Pass |
+| `lif_rockpool.nir` | 0.2.0 | Output shape mismatch | Pass | Pass | Pass |
+| `two_lif_neurons.nir` | 0.2.0 | Pass | Pass | Pass | Pass |
+| `braille_noDelay_bias_zero.nir` | 0.2.0 | Pass | Pass | Pass | Pass |
+| `braille_noDelay_noBias_subtract.nir` | 0.2.0 | Pass | Pass | Pass | Pass |
+| `braille_noDelay_bias_zero_subgraph.nir` | 0.2.0 | Dangling inner edge | Dangling inner edge | Pass | Dangling inner edge |
+| `braille_noDelay_noBias_subtract_subgraph.nir` | 0.2.0 | Dangling inner edge | Dangling inner edge | Pass | Dangling inner edge |
+| `cnn_sinabs.nir` | 0.2.0 | Pass | Pass | Pass | Pass |
+
+- **Rockpool:** the LIF node outputs shape `[1]`, but the fixture declares
+  `[1, 1, 1]` at Output. Python in strict mode and Rust's opt-in
+  `check_types` both reject the mismatch. It does not make the edge
+  structurally invalid.
+- **Braille subgraphs:** the inner edge from `input` names `lif`, but the
+  inner node is named `lif1`. Python 1.0.8's `NIRGraph.from_dict` does not
+  pass the parent `type_check=False` to nested graph constructors. Those
+  default to checking, so disabling the outer check does not bypass this
+  upstream limitation. Rust's default reader keeps the topology as stored;
+  `validate_structure` rejects the unresolved endpoint.
+
+Reproduce locally by calling `nir.read(path, type_check=True)` and
+`nir.read(path, type_check=False)` on each paper fixture with the pinned
+[Python package](https://pypi.org/project/nir/1.0.8/).
+Rust's [fixture tests](tests/hdf5_fixtures.rs) and
+[opt-in type-check tests](tests/typecheck_fixtures.rs) run without Python.
+
 ### Hugging Face–derived fixtures (0.4.x)
 
 Separate from the paper corpus and from Synfire (#43). Converted with
@@ -72,11 +107,13 @@ These are intentional, documented behaviors — not bugs:
 | Round-trip | **Graph-level**, not byte-identical HDF5. Field values and topology match after read → write → read. |
 | Node order | Insertion / iteration order is stable in-memory (`IndexMap`); wire order may differ from Python producers. |
 | Dtype widening | Some metadata may widen (e.g. integer/scalar forms) within documented IO rules; equality checks use graph semantics, not raw HDF5 types. |
-| Optional fields | e.g. LIF `v_reset`, Cuba `w_in` — absent on the wire means default / `None` in Rust; presence is preserved. |
+| Missing LIF `v_reset` | Read synthesizes zeros with the threshold tensor's dtype and shape. Rewriting makes the zeros explicit, as tested by [`defaulted_v_reset_is_written_back_explicitly`](tests/hdf5_roundtrip.rs) against `lif_norse.nir`. Python 1.0.8 also materializes those zeros when it rewrites that fixture. |
+| Missing Cuba `w_in` | Read synthesizes ones with the leak tensor's dtype and shape. Rewriting a decoded graph materializes that default; explicit weights retain their values. |
 | Wire type strings | Must match neuromorphs/NIR exactly (`CubaLIF`, `Conv2d`, `SumPool2d`, …). Marketing aliases are rejected. |
 | Parameter validation | Opt-in via `NirGraph::validate_parameters`. Reads stay permissive; default writes do not run convolution/pooling checks. |
 | Type/shape checking | Opt-in via `NirGraph::check_types` / `infer_types` (Python `type_check=True` acceptance, no mutation) and `ReadOptions::with_check_types`. `infer_and_repair` is the only API that inserts `Input`/`Output`. `lif_rockpool.nir` fails (LIF `[1]` vs Output `[1, 1, 1]`), as in Python 1.0.8. Non-square `Conv2d` kernels are inferred per axis; Python reads only `weight.shape[2]`. Type inference recurses on the stack, so subgraphs nested `NirGraph::MAX_TYPE_CHECK_DEPTH` (64) levels deep or deeper fail with `NestingTooDeep`; Python has no explicit cap. |
 | `/version` on read | Default `read` is **permissive** (missing or arbitrary strings stored verbatim). Opt in with `ReadOptions::version_policy`: `RequirePresent`, or `CompatibleMajor` with caller-supplied majors (typically `[0, 1]` for paper fixtures and 1.x writers). Prerelease/build suffixes are parsed then ignored for the major check; the original string is stored. Policy failures use `NirError::IncompatibleVersion` and run before the graph body is decoded. |
+| `/version` on write | Python 1.0.8 stamps its package version, `1.0.8`. Rust writes an explicit `WriteOptions::version` first, then the graph's stored version (such as `0.1.1` or `0.2.0` from a paper file), and uses `DEFAULT_NIR_VERSION = "1.0.8"` only if neither is set. |
 
 ## Features
 
