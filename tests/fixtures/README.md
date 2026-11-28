@@ -30,7 +30,7 @@ Machine-readable catalog: [`MANIFEST.toml`](MANIFEST.toml).
 | `braille_noDelay_noBias_subtract_subgraph.nir` | `paper/03_rnn/extras/braille_noDelay_noBias_subtract_subgraph.nir` | RNN / nested | Nested graph + inner **`Linear`**; same unresolved-edge quirk |
 | `cnn_sinabs.nir` | `paper/02_cnn/cnn_sinabs.nir` | Sinabs CNN | `Conv2d`, `IF`, `SumPool2d`, `Flatten`, `Affine`; multi-axis shapes |
 
-## Coverage checklist (#29)
+## Coverage checklist (#29 / LIM-1324)
 
 What this **interoperability** corpus exercises vs. what is only covered by
 **synthetic** round-trips in `tests/hdf5_roundtrip.rs`:
@@ -40,18 +40,18 @@ What this **interoperability** corpus exercises vs. what is only covered by
 | Input / Output | yes | All LIF + braille + CNN |
 | Affine | yes | Norse LIF, bias-zero braille, CNN |
 | Linear | yes | Rockpool, two_lif, noBias braille |
-| Scale | synthetic | No licensed paper `.nir` yet |
-| Conv1d | synthetic | — |
+| Scale | Python 1.0.8 | `python-1.0.8/neuron_chain.nir` |
+| Conv1d | Python 1.0.8 | `python-1.0.8/conv1d_same.nir` |
 | Conv2d | yes | `cnn_sinabs.nir` + HF CNN |
-| I / LI / IF / LIF | IF+LIF yes; I/LI synthetic | HF MLP/CNN add more IF |
-| CubaLI / CubaLIF | CubaLIF yes; CubaLI synthetic | braille family |
-| Delay / Threshold | synthetic | — |
+| I / LI / IF / LIF | yes | I/LI: Python 1.0.8 chain; IF/LIF: paper and HF fixtures |
+| CubaLI / CubaLIF | yes | CubaLI: Python 1.0.8 chain; CubaLIF: braille |
+| Delay / Threshold | Python 1.0.8 | `python-1.0.8/neuron_chain.nir` |
 | Flatten | yes | CNN |
 | SumPool2d | yes | CNN |
-| AvgPool2d | HF-derived | `huggingface/neurocuda_cnn_nmnist.nir` (#44) |
+| AvgPool2d | Python 1.0.8 + HF-derived | `python-1.0.8/avg_pool2d.nir` and HF CNN (#44) |
 | Nested `NIRGraph` | yes | both braille subgraph files |
 | Explicit padding (pairs) | yes | CNN Conv2d |
-| Symbolic padding string | synthetic | — |
+| Symbolic padding string | Python 1.0.8 | Conv1d with `padding="same"` |
 | Optional `v_reset` absent | yes | LIF + CubaLIF paper files |
 | Optional `w_in` present | yes | braille CubaLIF |
 | `f32` / `f64` mix | yes | braille (Linear f32 + Cuba f64) |
@@ -59,8 +59,9 @@ What this **interoperability** corpus exercises vs. what is only covered by
 | Empty-edge / minimal graph | partial | smallest: rockpool / norse LIF (3 edges) |
 | Multi-layer nontrivial | yes | CNN + braille RNN |
 
-Do **not** claim support for node families that appear only in the synthetic
-column until a licensed real-world fixture is added.
+The [minimal Python reference fixtures](python-1.0.8/README.md) are original
+small graphs written by upstream `nir==1.0.8`, not model exports. They establish
+reference-writer interoperability separately from Rust-generated round-trips.
 
 ## SHA-256 of the paper corpus
 
@@ -94,8 +95,9 @@ test suite (generated at runtime) — **not** in this directory.
 ## License of the vendored files
 
 The upstream NIR project is BSD 3-Clause licensed. That license, reproduced in
-full as required by clause 2, governs the `.nir` files in this directory (it
-does **not** apply to the rest of `nir-rs`, which is MIT OR Apache-2.0).
+full as required by clause 2, governs the eight paper `.nir` files listed above (it does **not** apply to the
+original Python reference graphs or the rest of `nir-rs`, which are MIT OR
+Apache-2.0).
 
 ```
 BSD 3-Clause License

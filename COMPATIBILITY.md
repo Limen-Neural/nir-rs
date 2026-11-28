@@ -51,6 +51,18 @@ vendored offline from the Synfire model registry (#43 / LIM-1085, milestone
 v0.4.5); CI loads only the committed bytes and never contacts the registry. See
 [`tests/fixtures/synfire/README.md`](tests/fixtures/synfire/README.md).
 
+### Minimal Python reference fixtures (Unreleased)
+
+Three original minimal graphs, written with `nir==1.0.8` and tested by Rust
+read → write → read. They extend coverage on `main`, not the published
+0.4.5 artifact. See [fixture provenance](tests/fixtures/python-1.0.8/README.md).
+
+| Fixture | Exercises |
+|---------|-----------|
+| `python-1.0.8/neuron_chain.nir` | Scale, Delay, Threshold, I, LI, CubaLI, explicit `w_in` |
+| `python-1.0.8/conv1d_same.nir` | Conv1d, symbolic `same` padding |
+| `python-1.0.8/avg_pool2d.nir` | AvgPool2d, integer extents, distinct spatial strides |
+
 ## Fidelity semantics
 
 These are intentional, documented behaviors — not bugs:
