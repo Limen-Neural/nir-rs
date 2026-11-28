@@ -140,6 +140,19 @@ fn invalid_wire_graph(
     (graph, opts, field)
 }
 
+/// Always exercise the exceptional words, even when running just one property case.
+#[test]
+fn special_float_metadata_preserves_bits() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("float-bits.nir");
+    let mut graph = NirGraph::default();
+    let expected = insert_special_float_metadata(&mut graph, 0x1234);
+
+    nir_rs::io::write(&path, &graph).unwrap();
+    let mut decoded = nir_rs::io::read(&path).unwrap();
+    compare_special_float_metadata(&mut graph, &mut decoded, expected).unwrap();
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(48))]
 

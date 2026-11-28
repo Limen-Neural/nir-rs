@@ -29,7 +29,7 @@ use a fixed case budget suitable for CI.
 Re-run with more cases locally:
 
 ```bash
-PROPTEST_CASES=1024 cargo test --test prop_invariants
+PROPTEST_CASES=1024 cargo test --features serde --test prop_invariants
 PROPTEST_CASES=256 cargo test --features hdf5 --test prop_hdf5
 ```
 
