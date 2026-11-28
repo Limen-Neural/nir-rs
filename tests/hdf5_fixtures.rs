@@ -128,7 +128,7 @@ fn read_version_matches_graph_version() {
 fn lif_rockpool_structure_and_values() {
     let g = read("lif_rockpool.nir");
 
-    // Rockpool paper artifact embeds NIR version 0.2.0 (others are 0.1.1).
+    // Rockpool embeds 0.2.0; only lif_norse.nir in the paper corpus embeds 0.1.1.
     assert_eq!(g.version.as_deref(), Some("0.2.0"));
     assert_eq!(
         type_names(&g),
