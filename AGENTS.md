@@ -132,8 +132,8 @@ The editor-specific development containers include Rust 1.99.0 and
 | [`.github/workflows/package.yml`](.github/workflows/package.yml) | Package artifact + public-API semver gate |
 
 **Python-free by default.** Normal Cargo tests and PR CI read vendored `.nir`
-files without Python. The exception in Linear issue LIM-1311 (the Limen-Neural
-team issue prefix) is the standalone
+files without Python. Limen-Neural (LIM) issue
+[LIM-1311](https://linear.app/rpd-34/issue/LIM-1311) permits the standalone
 `scripts/python-oracle/` harness and its manual/nightly workflow. Keep both
 out of default PR jobs and the crates.io artifact.
 

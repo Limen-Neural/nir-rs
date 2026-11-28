@@ -23,13 +23,13 @@ class OracleTests(unittest.TestCase):
             raise OSError("could not open file")
 
         matrix.check(
-            "nested", "original", "python", missing, r"ValueError: missing node lif"
+            ("nested", "original", "python"), missing, r"ValueError: missing node lif"
         )
         matrix.check(
-            "nested", "rewrite", "python", unrelated, r"ValueError: missing node lif"
+            ("nested", "rewrite", "python"), unrelated, r"ValueError: missing node lif"
         )
         matrix.check(
-            "nested", "fixed", "python", lambda: None, r"ValueError: missing node lif"
+            ("nested", "fixed", "python"), lambda: None, r"ValueError: missing node lif"
         )
         self.assertEqual([r["status"] for r in matrix.rows], ["XFAIL", "FAIL", "XPASS"])
         with tempfile.TemporaryDirectory() as directory:
@@ -50,9 +50,7 @@ class OracleTests(unittest.TestCase):
             )
 
         matrix.check(
-            "nested",
-            "rewrite",
-            "rust.validate_structure",
+            ("nested", "rewrite", "rust.validate_structure"),
             different_node,
             rust_failure(
                 "braille_noDelay_bias_zero_subgraph.nir", "validate_structure"
@@ -62,7 +60,7 @@ class OracleTests(unittest.TestCase):
 
     def test_xpass_alone_is_fatal(self):
         matrix = Matrix()
-        matrix.check("fixed", "original", "python", lambda: None, "old failure")
+        matrix.check(("fixed", "original", "python"), lambda: None, "old failure")
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual(matrix.save(Path(directory), {}), 1)
 
@@ -72,7 +70,7 @@ class OracleTests(unittest.TestCase):
         def failure():
             raise ValueError("known")
 
-        matrix.check("nested", "original", "python", failure, "ValueError: known")
+        matrix.check(("nested", "original", "python"), failure, "ValueError: known")
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual(matrix.save(Path(directory), {}), 0)
 

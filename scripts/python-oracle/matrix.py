@@ -17,7 +17,9 @@ class Matrix:
         """Accumulate every observed outcome, including expected failures."""
         self.rows = []
 
-    def check(self, fixture, variant, check, action, known=None):
+    def check(self, case, action, known=None):
+        """Run one (fixture, variant, check) case and retain its result."""
+        fixture, variant, check = case
         row = {
             "fixture": fixture,
             "variant": variant,

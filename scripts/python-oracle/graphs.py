@@ -61,12 +61,9 @@ def synthetic():
 
 
 def equal(actual, expected, field="graph"):
-    """
-    Exact fields/shapes/values; float tensor dtypes are part of the contract.
-
-    Python/h5py scalar integers and strings may change representation on read.
-    Integer tensor widths are normalized by nir-rs (documented wire behavior).
-    """
+    """Compare exact graph fields, shapes, values, and floating-point dtypes."""
+    # Python/h5py scalar integers and strings may change representation on read.
+    # Integer tensor widths follow nir-rs's documented wire normalization.
     import numpy as np
 
     if isinstance(expected, dict):

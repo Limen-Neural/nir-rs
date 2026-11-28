@@ -138,16 +138,12 @@ class Oracle:
 
     def rust_checks(self, path, name, variant):
         data = self.matrix.check(
-            name,
-            variant,
-            "rust.read",
+            (name, variant, "rust.read"),
             lambda: json.loads(command([self.binary, "inspect", path])),
         )
         for check in ("validate_structure", "validate_parameters", "check_types"):
             self.matrix.check(
-                name,
-                variant,
-                "rust." + check,
+                (name, variant, "rust." + check),
                 lambda check=check: validate_result(data, check),
                 rust_failure(name, check),
             )
@@ -159,9 +155,7 @@ class Oracle:
 
         for strict in (False, True):
             self.matrix.check(
-                name,
-                variant,
-                f"python.read(type_check={strict})",
+                (name, variant, f"python.read(type_check={strict})"),
                 lambda strict=strict: nir.read(path, type_check=strict),
                 python_failure(name, strict),
             )
@@ -175,12 +169,10 @@ class Oracle:
         rewritten = scratch / name
         validate = name not in NESTED
         self.matrix.check(
-            name, "original", "sha256", lambda: checksum(original, fixture["sha256"])
+            (name, "original", "sha256"), lambda: checksum(original, fixture["sha256"])
         )
         self.matrix.check(
-            name,
-            "rewrite",
-            f"rust.write(validate={validate})",
+            (name, "rewrite", f"rust.write(validate={validate})"),
             lambda: command(
                 [
                     self.binary,
@@ -195,18 +187,14 @@ class Oracle:
             self.rust_checks(path, name, variant)
             self.python_checks(path, name, variant)
         self.matrix.check(
-            name,
-            "rewrite",
-            "wire_version",
+            (name, "rewrite", "wire_version"),
             lambda: equal(read_version(rewritten), read_version(original)),
         )
         # Nested graphs cannot be instantiated by the reference in either mode.
         # Their Rust graph equality is already asserted in the rewrite command.
         if name not in NESTED:
             self.matrix.check(
-                name,
-                "rewrite",
-                "python.fields",
+                (name, "rewrite", "python.fields"),
                 lambda: equal(
                     nir.read(rewritten, type_check=False).to_dict(),
                     nir.read(original, type_check=False).to_dict(),
@@ -219,28 +207,24 @@ class Oracle:
 
         self.rust_checks(path, "all_families", variant)
         self.matrix.check(
-            "all_families",
-            variant,
-            "rust.expected_fields",
+            ("all_families", variant, "rust.expected_fields"),
             lambda: command([self.binary, "assert-synthetic", path]),
         )
         self.matrix.check(
-            "all_families",
-            variant,
-            "wire_version",
+            ("all_families", variant, "wire_version"),
             lambda: equal(read_version(path), "1.0.8"),
         )
         for strict in (False, True):
             self.matrix.check(
-                "all_families",
-                variant,
-                f"python.read(type_check={strict})",
+                ("all_families", variant, f"python.read(type_check={strict})"),
                 lambda strict=strict: nir.read(path, type_check=strict),
             )
             self.matrix.check(
-                "all_families",
-                variant,
-                f"python.expected_fields(type_check={strict})",
+                (
+                    "all_families",
+                    variant,
+                    f"python.expected_fields(type_check={strict})",
+                ),
                 lambda strict=strict: equal(
                     nir.read(path, type_check=strict).to_dict(), expected.to_dict()
                 ),
@@ -253,15 +237,11 @@ class Oracle:
         fresh = scratch / "python-synthetic.nir"
         emitted = scratch / "rust-synthetic.nir"
         self.matrix.check(
-            "all_families",
-            "python-written",
-            "python.write",
+            ("all_families", "python-written", "python.write"),
             lambda: nir.write(fresh, expected),
         )
         self.matrix.check(
-            "all_families",
-            "rust-written",
-            "rust.write",
+            ("all_families", "rust-written", "rust.write"),
             lambda: command([self.binary, "generate", emitted]),
         )
         for variant, path in (("python-written", fresh), ("rust-written", emitted)):
