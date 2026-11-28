@@ -316,6 +316,32 @@ mod tests {
     }
 
     #[test]
+    fn get_mut_updates_only_the_named_node() {
+        let mut graph = NirGraph::default();
+        graph.insert_node("in", input(vec![3])).unwrap();
+        graph.insert_node("out", output(vec![3])).unwrap();
+
+        let Some(NirNode::Input(node)) = graph.get_mut("in") else {
+            panic!("expected the inserted Input");
+        };
+        node.shape.push(2);
+
+        assert!(graph.get_mut("missing").is_none());
+        assert_eq!(graph.get("in"), Some(&input(vec![3, 2])));
+        assert_eq!(graph.get("out"), Some(&output(vec![3])));
+    }
+
+    #[test]
+    fn nested_duplicate_node_error_retains_context() {
+        // IndexMap cannot hold duplicate keys; test the error adapter
+        // directly rather than constructing an impossible in-memory graph.
+        assert_eq!(
+            prefix_subgraph_error("child", NirError::DuplicateNode("input".into())),
+            NirError::InvalidGraph("in subgraph \"child\": duplicate node: input".into()),
+        );
+    }
+
+    #[test]
     fn validate_missing_source_endpoint() {
         let mut g = NirGraph::new();
         g.insert_node("b", output(vec![1])).unwrap();

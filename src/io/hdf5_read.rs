@@ -1737,6 +1737,60 @@ mod tests {
     }
 
     #[test]
+    fn byte_budget_overflow_errors_preserve_charges() {
+        let budget = ReadBudget::new(&ReadOptions::default().with_max_bytes(Some(usize::MAX)));
+        budget.charge("previous charge", Some(1)).unwrap();
+
+        for requested in [None, Some(usize::MAX)] {
+            let err = NirError::ReadLimitExceeded {
+                context: "next charge".into(),
+                limit: usize::MAX,
+                used: 1,
+                requested: usize::MAX,
+            };
+            assert_eq!(budget.would_fit("next charge", requested), Err(err.clone()));
+            assert_eq!(budget.charge("next charge", requested), Err(err));
+            assert_eq!(budget.used.get(), 1);
+        }
+
+        budget
+            .would_fit("final charge", Some(usize::MAX - 1))
+            .unwrap();
+        assert_eq!(budget.used.get(), 1, "a dry run must not charge");
+        budget.charge("final charge", Some(usize::MAX - 1)).unwrap();
+        assert_eq!(budget.used.get(), usize::MAX);
+    }
+
+    #[test]
+    fn default_w_in_charges_the_synthesized_payload() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let file = File::create(dir.path().join("default-w-in.nir")).unwrap();
+        let group = file.create_group("integrator").unwrap();
+        let leak = Tensor::from_f32([2], vec![2.0, 3.0]).unwrap();
+        let expected = Tensor::from_f32([2], vec![1.0, 1.0]).unwrap();
+        let bytes = 2 * size_of::<f32>();
+        let short = ReadBudget::new(&ReadOptions::default().with_max_bytes(Some(bytes - 1)));
+        let exact = ReadBudget::new(&ReadOptions::default().with_max_bytes(Some(bytes)));
+
+        let reader = |budget| NodeReader {
+            group: &group,
+            name: "integrator",
+            budget,
+        };
+        assert_eq!(
+            reader(&short).w_in(&leak),
+            Err(NirError::ReadLimitExceeded {
+                context: "integrator.w_in (synthesized)".into(),
+                limit: bytes - 1,
+                used: 0,
+                requested: bytes,
+            }),
+        );
+        assert_eq!(reader(&exact).w_in(&leak), Ok(Some(expected)));
+        assert_eq!(exact.used.get(), bytes);
+    }
+
+    #[test]
     fn raw_extents_are_not_truncated_to_pointer_width() {
         let extent = 1_u64 << 32;
         #[cfg(target_pointer_width = "32")]
