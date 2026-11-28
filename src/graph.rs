@@ -317,7 +317,7 @@ mod tests {
 
     #[test]
     fn get_mut_updates_only_the_named_node() {
-        let mut graph = NirGraph::new();
+        let mut graph = NirGraph::default();
         graph.insert_node("in", input(vec![3])).unwrap();
         graph.insert_node("out", output(vec![3])).unwrap();
 

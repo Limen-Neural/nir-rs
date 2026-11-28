@@ -81,17 +81,23 @@ fn fixed_version<const N: usize>(dir: &TempDir, contents: &str) -> std::path::Pa
 #[test]
 fn fixed_unicode_versions_preserve_utf8_and_enforce_the_width_limit() {
     let dir = TempDir::new().unwrap();
-    let unicode = "1.0.8-β";
-    for path in [
-        fixed_version::<64>(&dir, unicode),
-        fixed_version::<65>(&dir, unicode),
-        fixed_version::<4096>(&dir, unicode),
+    // Exercise the payload byte boundaries as well as the storage widths.
+    let version_64 = format!("1.0.8-{}", "β".repeat(29));
+    let version_65 = format!("{version_64}z");
+    let version_4096 = format!("1.0.8-{}", "β".repeat(2045));
+    for (path, expected) in [
+        (fixed_version::<64>(&dir, &version_64), version_64.as_str()),
+        (fixed_version::<65>(&dir, &version_65), version_65.as_str()),
+        (
+            fixed_version::<4096>(&dir, &version_4096),
+            version_4096.as_str(),
+        ),
     ] {
-        assert_eq!(io::read_version(&path).unwrap(), unicode);
-        assert_eq!(io::read(&path).unwrap().version.as_deref(), Some(unicode));
+        assert_eq!(io::read_version(&path).unwrap(), expected);
+        assert_eq!(io::read(&path).unwrap().version.as_deref(), Some(expected));
     }
 
-    let wide = fixed_version::<4097>(&dir, unicode);
+    let wide = fixed_version::<4097>(&dir, "1.0.8-β");
     let needles = &["version", "4097 bytes", "maximum of 4096"];
     assert_err(io::read_version(&wide), NirError::Io, needles);
     assert_err(io::read(&wide), NirError::Io, needles);
@@ -116,10 +122,12 @@ fn read_and_write_enforce_the_same_total_graph_count_limit() {
     graph
         .insert_node("overflow", NirNode::Graph(Box::default()))
         .unwrap();
-    let excess = dir.path().join("excess.nir");
+    // A valid graph cannot be staged in a nonexistent parent. The over-limit
+    // graph must still return its own error, proving it is rejected first.
+    let excess = dir.path().join("missing-parent").join("excess.nir");
+    assert_err(io::write(&excess, &NirGraph::default()), NirError::Io, &[]);
     let needles = &["more than 1024 nested NIRGraph groups"];
     assert_err(io::write(&excess, &graph), NirError::InvalidGraph, needles);
-    assert!(!excess.exists(), "the limit is checked before staging");
 
     // Add a single independent, well-formed empty subgraph in HDF5, since
     // nir-rs correctly refuses to produce files above the shared ceiling.
