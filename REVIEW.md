@@ -44,6 +44,7 @@ dev pin).
 - [ ] `rust-version` stays the measured MSRV floor and never exceeds the
       1.99.0 dev/CI pin; `msrv` CI job covers it
 - [ ] Graph model still builds and tests green **without** the `hdf5` feature
-- [ ] No Python added to the repo, tests, or CI
+- [ ] Python stays confined to the opt-in LIM-1311 oracle; default Rust tests,
+      default PR CI, and crates.io packaging remain Python-free
 - [ ] Read and write paths stay symmetric — a new wire field needs both sides
       plus a round-trip assertion

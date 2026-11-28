@@ -131,9 +131,10 @@ The editor-specific development containers include Rust 1.99.0 and
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | GitHub Actions quality bar (`fmt` / `test` / `clippy` / `doc`) |
 | [`.github/workflows/package.yml`](.github/workflows/package.yml) | Package artifact + public-API semver gate |
 
-**No Python.** Wire compatibility is verified by reading real `.nir` files
-vendored from upstream under `tests/fixtures/` — do not add Python scripts,
-Python test harnesses, or a Python step to CI.
+**Python-free by default.** Normal Cargo tests and PR CI read vendored `.nir`
+files without Python. The explicit LIM-1311 exception is the standalone
+`scripts/python-oracle/` harness and its manual/nightly workflow. Keep both
+out of default PR jobs and the crates.io artifact.
 
 See [REVIEW.md](REVIEW.md) for the local quality bar.
 
