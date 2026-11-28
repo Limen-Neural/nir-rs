@@ -3,7 +3,8 @@
 #
 # This catalog covers the neuromorphs/NIR paper corpus in this directory. The
 # Hugging Face-derived corpus lives under huggingface/ and the Synfire registry
-# corpus (GitHub #43 / LIM-1085) under synfire/, each with its own MANIFEST.toml.
+# corpus (GitHub #43 / LIM-1085) under synfire/. Original Python 1.0.8 reference
+# graphs live under python-1.0.8/. Each has its own manifest and provenance.
 
 upstream_repo = "https://github.com/neuromorphs/NIR"
 upstream_commit = "7883c3c85f1be27ed113ccc9e8d6ab47ab541df4"

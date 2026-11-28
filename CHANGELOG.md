@@ -18,6 +18,11 @@ for the **0.x** series as described under [Versioning](#versioning) below.
   `validate_structure`, and the writer are unchanged. The checker never
   mutates the graph; only `infer_and_repair` inserts `Input`/`Output`.
 
+- Three pinned Python NIR 1.0.8 fixtures broaden reference-writer coverage to
+  Scale, Delay, Threshold, I, LI, CubaLI, Conv1d with symbolic padding, and
+  AvgPool2d (LIM-1324). Rust tests load and round-trip the vendored bytes
+  without Python or downloads.
+
 ### Changed
 
 - `package.rust-version` lowered **1.99.0 → 1.88.0**, the measured MSRV floor

@@ -1,0 +1,34 @@
+# Machine-readable provenance of the original minimal Python reference graphs.
+producer = "neuromorphs/NIR"
+package = "nir==1.0.8"
+package_url = "https://pypi.org/project/nir/1.0.8/"
+python = "3.12.14"
+numpy = "2.2.6"
+h5py = "3.13.0"
+hdf5 = "1.14.6"
+wire_version = "1.0.8"
+generated_on = "2026-11-28"
+license = "MIT OR Apache-2.0"
+source = "Original nir-rs constructors documented in README.md"
+modified_after_serialization = false
+
+[[fixture]]
+file = "neuron_chain.nir"
+sha256 = "ea138ad739f304e0dfd482a0c7246140db29c948a95617cf5ee9a7507820f38b"
+node_count = 8
+edge_count = 7
+covers = ["Input", "Scale", "Delay", "Threshold", "I", "LI", "CubaLI", "Output"]
+
+[[fixture]]
+file = "conv1d_same.nir"
+sha256 = "40385e377f5fa64783ca5a0e48b2a414c165f6ab6be66db777214b99185deb75"
+node_count = 3
+edge_count = 2
+covers = ["Input", "Conv1d", "Output"]
+
+[[fixture]]
+file = "avg_pool2d.nir"
+sha256 = "5b7f89330f4a99d6b26b11ac1ca9413f6326e763a1b8e68f0bbe4d8919711ed3"
+node_count = 3
+edge_count = 2
+covers = ["Input", "AvgPool2d", "Output"]
