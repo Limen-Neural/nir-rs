@@ -170,3 +170,36 @@ consumers are unaffected.
 - #31 — this document and changelog policy
 - #43 / LIM-1085 — Synfire registry model → NIR → nir-rs load (Synfire corpus)
 - #44 / LIM-1086 — Hugging Face SNN → NIR → nir-rs load (this corpus)
+
+## Published Python oracle (Unreleased)
+
+The opt-in [LIM-1311](https://linear.app/rpd-34/issue/LIM-1311) oracle tests the
+published Python **nir 1.0.8** package against the current Rust checkout. This is
+additional unreleased evidence, not a claim about newer upstream releases or a
+change to default Rust tests. See the exact pinned dependencies, command, and
+manual/nightly artifact instructions in [TESTING.md](TESTING.md#opt-in-published-python-oracle-lim-1311).
+
+Each of the eight paper originals and its Rust rewrite gets separate Python
+`type_check=False` and `type_check=True` rows, plus Rust `read`,
+`validate_structure`, `validate_parameters`, and `check_types` rows. Rewrites
+also preserve wire versions and graph fields. Rust writes the two nested
+braille fixtures with an explicit validation opt-out: their unresolved `lif`
+edge remains an expected failure of Rust structure/type checks and of both
+Python read modes. Rockpool's `[1]` versus `[1,1,1]` edge mismatch remains an
+expected failure of strict Python and Rust type checks, while structural
+validation and permissive Python reads pass.
+
+A freshly Python-written graph and an independently Rust-constructed graph
+cover Scale, Delay, Threshold, I, LI, CubaLI, Conv1d, and AvgPool2d. Direct
+expected-field comparisons include non-unit `w_in`, symbolic `same` padding,
+asymmetric pooling strides, names, ordered edges, tensor shapes, values, and
+float dtypes. The three valid components are intentionally disconnected to
+keep each family's input/output dimensions explicit. Python loads Rust-written
+LIF, CNN, and flat braille paper rewrites with strict checking enabled.
+
+The JSON/Markdown artifact is the result of that specific commit/environment.
+Known failures are diagnostic-matched XFAIL rows linked to LIM-1311, not skips;
+unexpected passes and failures both fail the job. Python cannot instantiate
+the nested braille graphs, so their rewrite fidelity uses Rust graph equality
+instead of a Python field comparison. Integer widths follow the Rust model's
+normalization; byte-identical HDF5 output is not required.

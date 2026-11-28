@@ -1,0 +1,82 @@
+name: Python NIR oracle
+
+# Opt-in/nightly only. Never add pull_request or push to this workflow.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 4 * * *' # 04:23 UTC; scheduled runs use the default branch.
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python-oracle-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  oracle:
+    name: Published Python NIR 1.0.8 interoperability
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: always
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@fa04a1451ff1842e2626ccb99004d0195b455a88
+        with:
+          toolchain: '1.99.0'
+          components: rustfmt, clippy
+
+      - name: Install Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12.14'
+
+      - name: Install native build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkg-config
+
+      - name: Install pinned oracle dependencies
+        id: dependencies
+        run: |
+          python -m venv .venv-oracle
+          .venv-oracle/bin/python -m pip install -r scripts/python-oracle/requirements.txt
+
+      - name: Check standalone Rust helper
+        run: |
+          cargo fmt --manifest-path scripts/python-oracle/Cargo.toml --check
+          cargo clippy --locked --manifest-path scripts/python-oracle/Cargo.toml --all-targets --features static-hdf5 -- -D warnings
+
+      - name: Test oracle failure accounting
+        run: .venv-oracle/bin/python -m unittest discover -s scripts/python-oracle -p 'test_*.py'
+
+      - name: Run interoperability matrix
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: |
+          mkdir -p target/python-oracle
+          .venv-oracle/bin/python scripts/python-oracle/run.py --static-hdf5 --output target/python-oracle 2>&1 | tee target/python-oracle/run.log
+
+      - name: Add matrix to job summary
+        if: always()
+        run: |
+          if [ -f target/python-oracle/compatibility.md ]; then
+            cat target/python-oracle/compatibility.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload compatibility evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: python-nir-1.0.8-${{ github.sha }}-${{ github.run_attempt }}
+          path: target/python-oracle/
+          if-no-files-found: error
+          retention-days: 14
