@@ -40,6 +40,106 @@ fn output(shape: Vec<usize>) -> NirNode {
     })
 }
 
+struct FloatBits {
+    single: [u32; 4],
+    double: [u64; 4],
+}
+
+fn insert_special_float_metadata(graph: &mut NirGraph, nan_payload: u16) -> FloatBits {
+    let bits = FloatBits {
+        single: [
+            0x7fc0_0000 | u32::from(nan_payload),
+            f32::INFINITY.to_bits(),
+            f32::NEG_INFINITY.to_bits(),
+            (-0.0f32).to_bits(),
+        ],
+        double: [
+            0x7ff8_0000_0000_0000 | u64::from(nan_payload),
+            f64::INFINITY.to_bits(),
+            f64::NEG_INFINITY.to_bits(),
+            (-0.0f64).to_bits(),
+        ],
+    };
+    graph.metadata.insert(
+        "special_f32".into(),
+        MetadataValue::Tensor(Tensor::from_f32([2, 2], bits.single.map(f32::from_bits)).unwrap()),
+    );
+    graph.metadata.insert(
+        "special_f64".into(),
+        MetadataValue::Tensor(Tensor::from_f64([2, 2], bits.double.map(f64::from_bits)).unwrap()),
+    );
+    bits
+}
+
+/// Check the non-finite tensor words before comparing the remaining graph.
+fn compare_special_float_metadata(
+    graph: &mut NirGraph,
+    decoded: &mut NirGraph,
+    bits: FloatBits,
+) -> Result<(), TestCaseError> {
+    for key in ["special_f32", "special_f64"] {
+        graph.metadata.remove(key).unwrap();
+        let Some(MetadataValue::Tensor(tensor)) = decoded.metadata.remove(key) else {
+            return Err(TestCaseError::fail(format!("missing special tensor {key}")));
+        };
+        prop_assert_eq!(tensor.shape(), &[2, 2]);
+        match (key, tensor.data()) {
+            ("special_f32", TensorData::F32(values)) => {
+                prop_assert_eq!(
+                    values
+                        .iter()
+                        .map(|value| value.to_bits())
+                        .collect::<Vec<_>>(),
+                    bits.single
+                );
+            }
+            ("special_f64", TensorData::F64(values)) => {
+                prop_assert_eq!(
+                    values
+                        .iter()
+                        .map(|value| value.to_bits())
+                        .collect::<Vec<_>>(),
+                    bits.double
+                );
+            }
+            _ => prop_assert!(false, "unexpected dtype at {key}: {:?}", tensor.dtype()),
+        }
+    }
+    Ok(())
+}
+
+fn invalid_wire_graph(
+    mut graph: NirGraph,
+    bad: String,
+    target: u8,
+    part: &str,
+) -> (NirGraph, WriteOptions, &'static str) {
+    let mut opts = WriteOptions::default();
+    let field = match target {
+        0 => {
+            graph.insert_node(bad, input(vec![1])).unwrap();
+            "node name"
+        }
+        1 => {
+            graph.metadata.insert(bad, MetadataValue::Bool(true));
+            "metadata key"
+        }
+        // Disable optional structure validation so edge encoding specifically
+        // rejects the NUL instead of reporting an unknown endpoint.
+        2 => {
+            graph.add_edge(format!("{part}\0source"), "output");
+            opts = opts.with_validation(false);
+            "edge source"
+        }
+        _ => {
+            graph.add_edge("input", format!("{part}\0destination"));
+            opts = opts.with_validation(false);
+            "edge destination"
+        }
+    };
+    (graph, opts, field)
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(48))]
 
@@ -116,28 +216,7 @@ proptest! {
         let wire_types: BTreeSet<_> = graph.nodes.values().map(NirNode::type_name).collect();
         prop_assert_eq!(wire_types, BTreeSet::from(WIRE_TYPES));
 
-        let f32_bits = [
-            0x7fc0_0000 | u32::from(nan_payload),
-            f32::INFINITY.to_bits(),
-            f32::NEG_INFINITY.to_bits(),
-            (-0.0f32).to_bits(),
-        ];
-        let f64_bits = [
-            0x7ff8_0000_0000_0000 | u64::from(nan_payload),
-            f64::INFINITY.to_bits(),
-            f64::NEG_INFINITY.to_bits(),
-            (-0.0f64).to_bits(),
-        ];
-        if include_special {
-            graph.metadata.insert(
-                "special_f32".into(),
-                MetadataValue::Tensor(Tensor::from_f32([2, 2], f32_bits.map(f32::from_bits)).unwrap()),
-            );
-            graph.metadata.insert(
-                "special_f64".into(),
-                MetadataValue::Tensor(Tensor::from_f64([2, 2], f64_bits.map(f64::from_bits)).unwrap()),
-            );
-        }
+        let special = include_special.then(|| insert_special_float_metadata(&mut graph, nan_payload));
 
         let dir = TempDir::new().unwrap();
         let path = dir.path().join("wire-graph.nir");
@@ -145,23 +224,8 @@ proptest! {
         let mut decoded = nir_rs::io::read(&path).unwrap();
         decoded.validate_structure().unwrap();
 
-        if include_special {
-            for key in ["special_f32", "special_f64"] {
-                graph.metadata.remove(key).unwrap();
-                let Some(MetadataValue::Tensor(tensor)) = decoded.metadata.remove(key) else {
-                    return Err(TestCaseError::fail(format!("missing special tensor {key}")));
-                };
-                prop_assert_eq!(tensor.shape(), &[2, 2]);
-                match (key, tensor.data()) {
-                    ("special_f32", TensorData::F32(values)) => {
-                        prop_assert_eq!(values.iter().map(|value| value.to_bits()).collect::<Vec<_>>(), f32_bits);
-                    }
-                    ("special_f64", TensorData::F64(values)) => {
-                        prop_assert_eq!(values.iter().map(|value| value.to_bits()).collect::<Vec<_>>(), f64_bits);
-                    }
-                    _ => prop_assert!(false, "unexpected dtype at {key}: {:?}", tensor.dtype()),
-                }
-            }
+        if let Some(bits) = special {
+            compare_special_float_metadata(&mut graph, &mut decoded, bits)?;
         }
 
         prop_assert_eq!(&decoded.version, &graph.version);
@@ -205,30 +269,7 @@ proptest! {
         let staging_error = nir_rs::io::write(&missing_parent, &good).unwrap_err();
         prop_assert!(matches!(staging_error, nir_rs::NirError::Io(_)));
 
-        let mut bad_graph = good;
-        let mut opts = WriteOptions::default();
-        let field = match target {
-            0 => {
-                bad_graph.insert_node(bad, input(vec![1])).unwrap();
-                "node name"
-            }
-            1 => {
-                bad_graph.metadata.insert(bad, MetadataValue::Bool(true));
-                "metadata key"
-            }
-            // Bypass the optional graph validator so the edge writer must itself
-            // reject NUL instead of reporting an unknown endpoint.
-            2 => {
-                bad_graph.add_edge(format!("{part}\0source"), "output");
-                opts = opts.with_validation(false);
-                "edge source"
-            }
-            _ => {
-                bad_graph.add_edge("input", format!("{part}\0destination"));
-                opts = opts.with_validation(false);
-                "edge destination"
-            }
-        };
+        let (bad_graph, opts, field) = invalid_wire_graph(good, bad, target, &part);
         for destination in [&path, &missing_parent] {
             let err = nir_rs::io::write_with(destination, &bad_graph, &opts).unwrap_err();
             prop_assert!(
