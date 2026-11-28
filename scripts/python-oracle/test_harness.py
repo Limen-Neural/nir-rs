@@ -5,9 +5,10 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from graphs import equal
-from matrix import Matrix
+from matrix import Matrix, write_artifact
 from run import rust_failure
 
 
@@ -33,7 +34,11 @@ class OracleTests(unittest.TestCase):
         self.assertEqual([r["status"] for r in matrix.rows], ["XFAIL", "FAIL", "XPASS"])
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual(matrix.save(Path(directory), {}), 1)
-            report = json.loads((Path(directory) / "compatibility.json").read_text())
+            report = json.loads(
+                (
+                    Path(directory) / "target/python-oracle/compatibility.json"
+                ).read_text()
+            )
             self.assertEqual(report["summary"], {"XFAIL": 1, "FAIL": 1, "XPASS": 1})
 
     def test_known_failure_rejects_longer_node_name(self):
@@ -70,6 +75,34 @@ class OracleTests(unittest.TestCase):
         matrix.check("nested", "original", "python", failure, "ValueError: known")
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual(matrix.save(Path(directory), {}), 0)
+
+    def test_reports_create_and_replace_only_named_artifacts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            matrix = Matrix()
+            self.assertEqual(matrix.save(root, {"run": 1}), 0)
+            output = root / "target/python-oracle"
+            unrelated = output / "notes.txt"
+            unrelated.write_text("keep this local note", encoding="utf-8")
+            self.assertEqual(matrix.save(root, {"run": 2}), 0)
+            report = json.loads((output / "compatibility.json").read_text())
+            self.assertEqual(report["environment"], {"run": 2})
+            self.assertEqual(unrelated.read_text(), "keep this local note")
+            self.assertEqual(
+                sorted(p.name for p in output.iterdir()),
+                ["compatibility.json", "compatibility.md", "notes.txt"],
+            )
+
+    def test_failed_report_replacement_preserves_existing_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            report = output / "compatibility.json"
+            report.write_text("previous report", encoding="utf-8")
+            with patch.object(Path, "replace", side_effect=OSError("replace failed")):
+                with self.assertRaisesRegex(OSError, "replace failed"):
+                    write_artifact(output, "compatibility.json", "new report")
+            self.assertEqual(report.read_text(), "previous report")
+            self.assertEqual(list(output.iterdir()), [report])
 
     def test_field_shape_dtype_and_value_changes_are_rejected(self):
         import numpy as np

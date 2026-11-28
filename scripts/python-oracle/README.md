@@ -20,6 +20,13 @@ compiler, CMake, and make). Python's h5py wheel has its own HDF5; both versions
 are recorded. The helper has a committed Cargo.lock and uses `cargo build --locked`.
 The exact Python/NumPy/h5py/NIR pins are checked before running the corpus.
 
+Reports are always written inside the checkout at `target/python-oracle`.
+`--output` accepts only that literal value; arbitrary destinations are unsupported.
+The directory components must be real directories, and reports are replaced
+atomically through sibling temporary files. Existing regular reports are updated;
+unrelated files are retained. This is normal local artifact handling, not a
+sandbox for a concurrently hostile checkout.
+
 Outputs are `compatibility.json` (schema version 1, environment, summary, rows)
 and `compatibility.md`. Every row is PASS, XFAIL, FAIL, or XPASS. Both FAIL and
 XPASS exit nonzero; a known failure must match its observed diagnostic. Setup

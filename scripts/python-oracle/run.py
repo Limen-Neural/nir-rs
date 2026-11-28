@@ -49,7 +49,9 @@ def command(args):
 def python_failure(name, strict):
     if name in NESTED:
         return re.escape(
-            "ValueError: Edge ('input', 'lif') references destination node 'lif' which does not exist in the graph. Available nodes: ['input', 'lif1', 'lin', 'output']"
+            "ValueError: Edge ('input', 'lif') references destination node 'lif' "
+            "which does not exist in the graph. "
+            "Available nodes: ['input', 'lif1', 'lin', 'output']"
         )
     if name == "lif_rockpool.nir" and strict:
         return re.escape(
@@ -129,6 +131,7 @@ class Oracle:
     """Run each independent matrix stage synchronously on fresh files."""
 
     def __init__(self, matrix, environment, binary):
+        """Share the matrix, recorded environment, and built helper between stages."""
         self.matrix = matrix
         self.environment = environment
         self.binary = binary
@@ -280,7 +283,12 @@ def run(matrix, environment, static_hdf5):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "target/python-oracle")
+    parser.add_argument(
+        "--output",
+        choices=["target/python-oracle"],
+        default="target/python-oracle",
+        help="fixed destination inside the checkout (the only supported value)",
+    )
     parser.add_argument(
         "--static-hdf5",
         action="store_true",
@@ -293,17 +301,18 @@ def main():
         run(matrix, environment, args.static_hdf5)
     except Exception as exc:
         matrix.rows.append(
-            dict(
-                fixture="harness",
-                variant="setup",
-                check="execution",
-                expected="pass",
-                status="FAIL",
-                detail=f"{type(exc).__name__}: {exc}",
-                issue=None,
-            )
+            {
+                "fixture": "harness",
+                "variant": "setup",
+                "check": "execution",
+                "expected": "pass",
+                "status": "FAIL",
+                "detail": f"{type(exc).__name__}: {exc}",
+                "issue": None,
+            }
         )
-    return matrix.save(args.output, environment)
+    # The accepted CLI spelling documents the location; it is never a write path.
+    return matrix.save(ROOT, environment)
 
 
 if __name__ == "__main__":
