@@ -173,7 +173,7 @@ proptest! {
         }
     }
 
-    /// Illegal names and edge strings fail before the destination is replaced.
+    /// Illegal names and edge strings fail before staging and never clobber.
     #[test]
     fn illegal_wire_name_does_not_clobber_destination(
         bad in prop_oneof![
@@ -199,6 +199,12 @@ proptest! {
         nir_rs::io::write(&path, &good).unwrap();
         let before = std::fs::read(&path).unwrap();
 
+        // Unlike the existing destination, this path fails immediately if
+        // staging is attempted. It distinguishes preflight from cleanup.
+        let missing_parent = dir.path().join("missing-parent").join("keep.nir");
+        let staging_error = nir_rs::io::write(&missing_parent, &good).unwrap_err();
+        prop_assert!(matches!(staging_error, nir_rs::NirError::Io(_)));
+
         let mut bad_graph = good;
         let mut opts = WriteOptions::default();
         let field = match target {
@@ -223,12 +229,13 @@ proptest! {
                 "edge destination"
             }
         };
-        let err = nir_rs::io::write_with(&path, &bad_graph, &opts).unwrap_err();
-        prop_assert!(err.to_string().contains(field), "unexpected error: {err}");
-        assert!(
-            matches!(err, nir_rs::NirError::InvalidGraph(_)),
-            "expected preflight InvalidGraph, got {err:?}"
-        );
+        for destination in [&path, &missing_parent] {
+            let err = nir_rs::io::write_with(destination, &bad_graph, &opts).unwrap_err();
+            prop_assert!(
+                matches!(&err, nir_rs::NirError::InvalidGraph(_)) && err.to_string().contains(field),
+                "expected preflight error for {field} at {destination:?}, got {err:?}"
+            );
+        }
         let after = std::fs::read(&path).unwrap();
         assert_eq!(before, after, "destination must be unchanged after preflight reject");
     }

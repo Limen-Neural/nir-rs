@@ -23,7 +23,7 @@ use a fixed case budget suitable for CI.
 | File | Feature | Focus |
 |------|---------|--------|
 | `tests/prop_invariants.rs` | default | Tensor shape/data, graph insert/validate, link-name preflight |
-| `tests/prop_invariants.rs` | `serde` | Finite tensor and all wire families through JSON |
+| `tests/prop_invariants.rs` | `serde` | Tensor and all wire families through JSON (finite floats only) |
 | `tests/prop_hdf5.rs` | `hdf5` | All wire families, bitwise non-finites, preflight (no clobber), nested count budgets |
 
 Re-run with more cases locally:
