@@ -16,6 +16,7 @@ use std::{fs, path::Path};
 use tempfile::TempDir;
 
 const FIXTURE_ROOT: &str = "tests/fixtures/python-1.0.8";
+const WIRE_VERSION: &str = "1.0.8";
 
 struct Fixture {
     name: &'static str,
@@ -67,7 +68,13 @@ fn manifest_field<'a>(record: &'a str, key: &str) -> &'a str {
 fn python_reference_manifest_matches_committed_fixtures() {
     let dir = Path::new(FIXTURE_ROOT);
     let manifest = fs::read_to_string(dir.join("MANIFEST.toml")).unwrap();
-    let mut records = manifest.split("[[fixture]]").skip(1);
+    let (header, entries) = manifest
+        .split_once("[[fixture]]")
+        .expect("MANIFEST.toml must contain fixture entries");
+    let wire_version: String =
+        serde_json::from_str(manifest_field(header, "wire_version")).unwrap();
+    assert_eq!(wire_version, WIRE_VERSION, "MANIFEST.toml wire_version");
+    let mut records = entries.split("[[fixture]]");
     for fixture in FIXTURES {
         let name = fixture.name;
         let record = records
@@ -99,9 +106,9 @@ fn python_reference_manifest_matches_committed_fixtures() {
 #[cfg(feature = "hdf5")]
 fn load(name: &str) -> NirGraph {
     let path = Path::new(FIXTURE_ROOT).join(name);
-    assert_eq!(read_version(&path).unwrap(), "1.0.8", "{name}");
+    assert_eq!(read_version(&path).unwrap(), WIRE_VERSION, "{name}");
     let graph = read(path).unwrap_or_else(|e| panic!("reading {name}: {e}"));
-    assert_eq!(graph.version.as_deref(), Some("1.0.8"), "{name}");
+    assert_eq!(graph.version.as_deref(), Some(WIRE_VERSION), "{name}");
     graph
 }
 
