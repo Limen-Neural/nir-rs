@@ -53,10 +53,10 @@ What this **interoperability** corpus exercises vs. what is only covered by
 | Explicit padding (pairs) | yes | CNN Conv2d |
 | Symbolic padding string | Python 1.0.8 | Conv1d with `padding="same"` |
 | Optional `v_reset` absent | yes | LIF + CubaLIF paper files |
-| Optional `w_in` present | yes | braille CubaLIF |
+| Optional `w_in` present | yes | braille CubaLIF and Python 1.0.8 CubaLI |
 | `f32` / `f64` mix | yes | braille (Linear f32 + Cuba f64) |
 | Integer shape metadata | yes | Input/Output shapes |
-| Empty-edge / minimal graph | partial | smallest: rockpool / norse LIF (3 edges) |
+| Empty-edge / minimal graph | partial | Conv1d and AvgPool2d have 2 edges each; no empty-edge fixture |
 | Multi-layer nontrivial | yes | CNN + braille RNN |
 
 The [minimal Python reference fixtures](python-1.0.8/README.md) are original
