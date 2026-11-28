@@ -198,6 +198,8 @@ keep each family's input/output dimensions explicit. Python loads Rust-written
 LIF, CNN, and flat braille paper rewrites with strict checking enabled.
 
 The JSON/Markdown artifact is the result of that specific commit/environment.
+Reports have a fixed checkout-relative destination, `target/python-oracle`,
+and are replaced atomically; the CLI does not accept arbitrary output paths.
 Known failures are diagnostic-matched XFAIL rows linked to LIM-1311, not skips;
 unexpected passes and failures both fail the job. Python cannot instantiate
 the nested braille graphs, so their rewrite fidelity uses Rust graph equality

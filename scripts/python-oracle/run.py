@@ -49,7 +49,9 @@ def command(args):
 def python_failure(name, strict):
     if name in NESTED:
         return re.escape(
-            "ValueError: Edge ('input', 'lif') references destination node 'lif' which does not exist in the graph. Available nodes: ['input', 'lif1', 'lin', 'output']"
+            "ValueError: Edge ('input', 'lif') references destination node 'lif' "
+            "which does not exist in the graph. "
+            "Available nodes: ['input', 'lif1', 'lin', 'output']"
         )
     if name == "lif_rockpool.nir" and strict:
         return re.escape(
@@ -129,22 +131,19 @@ class Oracle:
     """Run each independent matrix stage synchronously on fresh files."""
 
     def __init__(self, matrix, environment, binary):
+        """Share the matrix, recorded environment, and built helper between stages."""
         self.matrix = matrix
         self.environment = environment
         self.binary = binary
 
     def rust_checks(self, path, name, variant):
         data = self.matrix.check(
-            name,
-            variant,
-            "rust.read",
+            (name, variant, "rust.read"),
             lambda: json.loads(command([self.binary, "inspect", path])),
         )
         for check in ("validate_structure", "validate_parameters", "check_types"):
             self.matrix.check(
-                name,
-                variant,
-                "rust." + check,
+                (name, variant, "rust." + check),
                 lambda check=check: validate_result(data, check),
                 rust_failure(name, check),
             )
@@ -156,9 +155,7 @@ class Oracle:
 
         for strict in (False, True):
             self.matrix.check(
-                name,
-                variant,
-                f"python.read(type_check={strict})",
+                (name, variant, f"python.read(type_check={strict})"),
                 lambda strict=strict: nir.read(path, type_check=strict),
                 python_failure(name, strict),
             )
@@ -172,12 +169,10 @@ class Oracle:
         rewritten = scratch / name
         validate = name not in NESTED
         self.matrix.check(
-            name, "original", "sha256", lambda: checksum(original, fixture["sha256"])
+            (name, "original", "sha256"), lambda: checksum(original, fixture["sha256"])
         )
         self.matrix.check(
-            name,
-            "rewrite",
-            f"rust.write(validate={validate})",
+            (name, "rewrite", f"rust.write(validate={validate})"),
             lambda: command(
                 [
                     self.binary,
@@ -192,18 +187,14 @@ class Oracle:
             self.rust_checks(path, name, variant)
             self.python_checks(path, name, variant)
         self.matrix.check(
-            name,
-            "rewrite",
-            "wire_version",
+            (name, "rewrite", "wire_version"),
             lambda: equal(read_version(rewritten), read_version(original)),
         )
         # Nested graphs cannot be instantiated by the reference in either mode.
         # Their Rust graph equality is already asserted in the rewrite command.
         if name not in NESTED:
             self.matrix.check(
-                name,
-                "rewrite",
-                "python.fields",
+                (name, "rewrite", "python.fields"),
                 lambda: equal(
                     nir.read(rewritten, type_check=False).to_dict(),
                     nir.read(original, type_check=False).to_dict(),
@@ -216,28 +207,24 @@ class Oracle:
 
         self.rust_checks(path, "all_families", variant)
         self.matrix.check(
-            "all_families",
-            variant,
-            "rust.expected_fields",
+            ("all_families", variant, "rust.expected_fields"),
             lambda: command([self.binary, "assert-synthetic", path]),
         )
         self.matrix.check(
-            "all_families",
-            variant,
-            "wire_version",
+            ("all_families", variant, "wire_version"),
             lambda: equal(read_version(path), "1.0.8"),
         )
         for strict in (False, True):
             self.matrix.check(
-                "all_families",
-                variant,
-                f"python.read(type_check={strict})",
+                ("all_families", variant, f"python.read(type_check={strict})"),
                 lambda strict=strict: nir.read(path, type_check=strict),
             )
             self.matrix.check(
-                "all_families",
-                variant,
-                f"python.expected_fields(type_check={strict})",
+                (
+                    "all_families",
+                    variant,
+                    f"python.expected_fields(type_check={strict})",
+                ),
                 lambda strict=strict: equal(
                     nir.read(path, type_check=strict).to_dict(), expected.to_dict()
                 ),
@@ -250,15 +237,11 @@ class Oracle:
         fresh = scratch / "python-synthetic.nir"
         emitted = scratch / "rust-synthetic.nir"
         self.matrix.check(
-            "all_families",
-            "python-written",
-            "python.write",
+            ("all_families", "python-written", "python.write"),
             lambda: nir.write(fresh, expected),
         )
         self.matrix.check(
-            "all_families",
-            "rust-written",
-            "rust.write",
+            ("all_families", "rust-written", "rust.write"),
             lambda: command([self.binary, "generate", emitted]),
         )
         for variant, path in (("python-written", fresh), ("rust-written", emitted)):
@@ -280,7 +263,12 @@ def run(matrix, environment, static_hdf5):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "target/python-oracle")
+    parser.add_argument(
+        "--output",
+        choices=["target/python-oracle"],
+        default="target/python-oracle",
+        help="fixed destination inside the checkout (the only supported value)",
+    )
     parser.add_argument(
         "--static-hdf5",
         action="store_true",
@@ -293,17 +281,18 @@ def main():
         run(matrix, environment, args.static_hdf5)
     except Exception as exc:
         matrix.rows.append(
-            dict(
-                fixture="harness",
-                variant="setup",
-                check="execution",
-                expected="pass",
-                status="FAIL",
-                detail=f"{type(exc).__name__}: {exc}",
-                issue=None,
-            )
+            {
+                "fixture": "harness",
+                "variant": "setup",
+                "check": "execution",
+                "expected": "pass",
+                "status": "FAIL",
+                "detail": f"{type(exc).__name__}: {exc}",
+                "issue": None,
+            }
         )
-    return matrix.save(args.output, environment)
+    # The accepted CLI spelling documents the location; it is never a write path.
+    return matrix.save(ROOT, environment)
 
 
 if __name__ == "__main__":

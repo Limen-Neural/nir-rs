@@ -119,6 +119,11 @@ cargo clippy --locked --manifest-path scripts/python-oracle/Cargo.toml --all-tar
 .venv-oracle/bin/python scripts/python-oracle/run.py --static-hdf5 --output target/python-oracle
 ```
 
+Reports always go to `target/python-oracle` inside the checkout; `--output`
+accepts only that literal value. Report files use atomic replacement, preserving
+unrelated local files. The destination directory components must not be symbolic
+links. This is local artifact handling, not a sandbox for a hostile checkout.
+
 The requirements pin **nir 1.0.8**, **NumPy 2.2.6**, and **h5py 3.13.0**.
 The standalone helper's Cargo.lock pins its native Rust dependency graph;
 `--static-hdf5` builds HDF5 and zlib without system libhdf5. Omit the flag only

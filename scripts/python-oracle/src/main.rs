@@ -197,60 +197,68 @@ fn outcome(result: nir_rs::Result<()>) -> Value {
     }
 }
 
-fn main() -> Result<()> {
-    let args: Vec<_> = env::args().collect();
-    let command = args
-        .get(1)
-        .ok_or("expected inspect/rewrite/generate/assert-synthetic")?;
-    let path: &Path = Path::new(args.get(2).ok_or("expected input/output path")?);
-    match command.as_str() {
-        "generate" => {
-            let graph = synthetic();
-            graph.validate_structure()?;
-            graph.validate_parameters()?;
-            graph.check_types()?;
-            io::write(path, &graph)?;
-        }
-        "inspect" => {
-            let graph = io::read(path)?;
-            println!(
-                "{}",
-                json!({
-                    "version": io::read_version(path)?,
-                    "hdf5": hdf5::library_version(),
-                    "validate_structure": outcome(graph.validate_structure()),
-                    "validate_parameters": outcome(graph.validate_parameters()),
-                    "check_types": outcome(graph.check_types()),
-                })
-            );
-        }
-        "rewrite" => {
-            let graph = io::read(path)?;
-            let output = args.get(3).ok_or("expected rewrite destination")?;
-            // Deliberately exercise the opt-out only when explicitly requested
-            // for the two paper graphs with unresolved nested edges.
-            let validate = match args.get(4).map(String::as_str) {
-                Some("validate") => true,
-                Some("no-validate") => false,
-                _ => return Err("expected validate/no-validate".into()),
-            };
-            io::write_with(
-                output,
-                &graph,
-                &WriteOptions::default().with_validation(validate),
-            )?;
-            let decoded = io::read(output)?;
-            assert_eq!(decoded, graph, "Rust rewrite lost graph fields");
-        }
-        "assert-synthetic" => {
-            let graph = io::read(path)?;
-            assert_eq!(
-                graph,
-                synthetic(),
-                "first decode differs from independent expected fields"
-            );
-        }
-        _ => return Err(format!("unknown command: {command}").into()),
-    }
+fn generate(path: &Path) -> Result<()> {
+    let graph = synthetic();
+    graph.validate_structure()?;
+    graph.validate_parameters()?;
+    graph.check_types()?;
+    io::write(path, &graph)?;
     Ok(())
+}
+
+fn inspect(path: &Path) -> Result<()> {
+    let graph = io::read(path)?;
+    println!(
+        "{}",
+        json!({
+            "version": io::read_version(path)?,
+            "hdf5": hdf5::library_version(),
+            "validate_structure": outcome(graph.validate_structure()),
+            "validate_parameters": outcome(graph.validate_parameters()),
+            "check_types": outcome(graph.check_types()),
+        })
+    );
+    Ok(())
+}
+
+fn rewrite(path: &Path, output: &Path, validation: &std::ffi::OsStr) -> Result<()> {
+    // The explicit opt-out is used for the paper graphs with unresolved edges.
+    let validate = match validation.to_str() {
+        Some("validate") => true,
+        Some("no-validate") => false,
+        _ => return Err("expected validate/no-validate".into()),
+    };
+    let graph = io::read(path)?;
+    io::write_with(
+        output,
+        &graph,
+        &WriteOptions::default().with_validation(validate),
+    )?;
+    let decoded = io::read(output)?;
+    assert_eq!(decoded, graph, "Rust rewrite lost graph fields");
+    Ok(())
+}
+
+fn assert_synthetic(path: &Path) -> Result<()> {
+    let graph = io::read(path)?;
+    assert_eq!(
+        graph,
+        synthetic(),
+        "first decode differs from independent expected fields"
+    );
+    Ok(())
+}
+
+fn main() -> Result<()> {
+    // Preserve OS-native path arguments; only command names need text matching.
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    match args.as_slice() {
+        [command, path] if command == "generate" => generate(Path::new(path)),
+        [command, path] if command == "inspect" => inspect(Path::new(path)),
+        [command, path] if command == "assert-synthetic" => assert_synthetic(Path::new(path)),
+        [command, path, output, validation] if command == "rewrite" => {
+            rewrite(Path::new(path), Path::new(output), validation)
+        }
+        _ => Err("expected inspect/generate/assert-synthetic PATH or rewrite INPUT OUTPUT validate/no-validate".into()),
+    }
 }
