@@ -20,13 +20,9 @@ fn ints(values: [i64; 2]) -> Tensor {
     Tensor::from_i64([2], values).unwrap()
 }
 
-// Independent Rust constructors: compare the first Python decode to these
-// expected fields, and write these graphs without reading any Python fixture.
-fn synthetic() -> NirGraph {
-    let mut g = NirGraph::new();
-    g.version = Some("1.0.8".into());
+fn neuron_front() -> Vec<(&'static str, NirNode)> {
     let m = Default::default;
-    let nodes = [
+    vec![
         (
             "n_input",
             NirNode::Input(Input {
@@ -55,6 +51,12 @@ fn synthetic() -> NirGraph {
                 metadata: m(),
             }),
         ),
+    ]
+}
+
+fn neuron_back() -> Vec<(&'static str, NirNode)> {
+    let m = Default::default;
+    vec![
         (
             "n_i",
             NirNode::I(I {
@@ -89,6 +91,12 @@ fn synthetic() -> NirGraph {
                 metadata: m(),
             }),
         ),
+    ]
+}
+
+fn convolution() -> Vec<(&'static str, NirNode)> {
+    let m = Default::default;
+    vec![
         (
             "c_input",
             NirNode::Input(Input {
@@ -116,6 +124,12 @@ fn synthetic() -> NirGraph {
                 metadata: m(),
             }),
         ),
+    ]
+}
+
+fn pooling() -> Vec<(&'static str, NirNode)> {
+    let m = Default::default;
+    vec![
         (
             "p_input",
             NirNode::Input(Input {
@@ -139,7 +153,19 @@ fn synthetic() -> NirGraph {
                 metadata: m(),
             }),
         ),
-    ];
+    ]
+}
+
+// Independent Rust constructors: compare the first Python decode to these
+// expected fields, and write these graphs without reading any Python fixture.
+fn synthetic() -> NirGraph {
+    let mut g = NirGraph::new();
+    g.version = Some("1.0.8".into());
+    let nodes = neuron_front()
+        .into_iter()
+        .chain(neuron_back())
+        .chain(convolution())
+        .chain(pooling());
     for (name, node) in nodes {
         g.insert_node(name, node).unwrap();
     }
@@ -176,7 +202,7 @@ fn main() -> Result<()> {
     let command = args
         .get(1)
         .ok_or("expected inspect/rewrite/generate/assert-synthetic")?;
-    let path = Path::new(args.get(2).ok_or("expected input/output path")?);
+    let path: &Path = Path::new(args.get(2).ok_or("expected input/output path")?);
     match command.as_str() {
         "generate" => {
             let graph = synthetic();

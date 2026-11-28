@@ -128,7 +128,7 @@ fn read_version_matches_graph_version() {
 fn lif_rockpool_structure_and_values() {
     let g = read("lif_rockpool.nir");
 
-    // Rockpool paper artifact embeds NIR version 0.2.0 (others are 0.1.1).
+    // Rockpool embeds 0.2.0; only lif_norse.nir in the paper corpus embeds 0.1.1.
     assert_eq!(g.version.as_deref(), Some("0.2.0"));
     assert_eq!(
         type_names(&g),
@@ -372,10 +372,10 @@ fn nested_nobias_subgraph_uses_linear_inner_recurrence() {
 
 #[test]
 fn upstream_subgraph_fixture_has_an_unresolved_inner_edge() {
-    // Documented upstream quirk: the inner graph's edges name a node "lif",
-    // but the node is called "lif1". Python only loads this file with
-    // type_check=False. `read` stays faithful to the file, and validation is
-    // where the inconsistency surfaces. Both subgraph paper variants share it.
+    // Both paper subgraph variants name an inner node "lif" in their edges,
+    // but the stored node is "lif1". Python NIR 1.0.8 still checks nested graphs
+    // with type_check=False on the outer graph, so both Python read modes fail.
+    // Rust `read` preserves the stored topology; `validate_structure` rejects it.
     for name in [
         "braille_noDelay_bias_zero_subgraph.nir",
         "braille_noDelay_noBias_subtract_subgraph.nir",

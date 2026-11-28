@@ -2,7 +2,8 @@
 
 This standalone tool exercises published `nir==1.0.8` in both directions.
 It is outside root Cargo targets and `/scripts/` is excluded from Cargo packaging.
-It never downloads fixtures or installs dependencies implicitly.
+It never downloads fixtures or installs Python dependencies implicitly.
+The locked Cargo build can fetch missing Rust crates on a cold cache.
 
 From the repository root, with Python **3.12.14**, Rust **1.99.0**, and native
 HDF5 development libraries installed:
