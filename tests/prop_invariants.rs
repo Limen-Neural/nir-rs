@@ -12,6 +12,10 @@ use nir_rs::types::{Tensor, TensorData};
 use nir_rs::{NirError, NirGraph, NirNode};
 use proptest::prelude::*;
 
+#[cfg(feature = "serde")]
+#[path = "common/property_graph.rs"]
+mod property_graph;
+
 /// Checked shape product; empty rank is a scalar (1), matching [`Tensor`].
 fn shape_product(shape: &[usize]) -> Option<usize> {
     if shape.is_empty() {
@@ -348,7 +352,7 @@ proptest! {
 
 #[cfg(feature = "serde")]
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(64))]
+    #![proptest_config(ProptestConfig::with_cases(128))]
 
     /// Finite f32 tensors that construct successfully round-trip through JSON
     /// when the `serde` feature is enabled.
@@ -367,17 +371,13 @@ proptest! {
         assert_eq!(back, t);
     }
 
-    /// Structurally valid Input→Output graphs survive JSON round-trip.
+    /// All wire families and metadata round-trip through JSON with finite floats.
     #[test]
-    fn simple_graph_json_round_trip(n in 1usize..5) {
-        let mut g = NirGraph::new();
-        g.insert_node("in", input(vec![n])).unwrap();
-        g.insert_node("out", output(vec![n])).unwrap();
-        g.add_edge("in", "out");
-        g.validate_structure().unwrap();
-        let json = serde_json::to_string(&g).unwrap();
-        let back: NirGraph = serde_json::from_str(&json).unwrap();
-        assert_eq!(back, g);
-        back.validate_structure().unwrap();
+    fn finite_wire_graph_json_round_trip(case in property_graph::graph_cases()) {
+        let graph = case.graph();
+        graph.validate_structure().unwrap();
+        let json = serde_json::to_string(&graph).unwrap();
+        let decoded: NirGraph = serde_json::from_str(&json).unwrap();
+        prop_assert_eq!(decoded, graph);
     }
 }

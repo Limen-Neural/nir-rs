@@ -7,10 +7,13 @@
 
 #![cfg(feature = "hdf5")]
 
-use nir_rs::io::wire::check_link_name;
+#[path = "common/property_graph.rs"]
+mod property_graph;
+
+use nir_rs::io::wire::{WIRE_TYPES, check_link_name};
 use nir_rs::io::{DEFAULT_NIR_VERSION, ReadOptions, WriteOptions};
 use nir_rs::nodes::{Input, Linear, Output};
-use nir_rs::types::Tensor;
+use nir_rs::types::{MetadataValue, Tensor, TensorData};
 use nir_rs::{NirGraph, NirNode};
 use proptest::prelude::*;
 use tempfile::TempDir;
@@ -35,6 +38,119 @@ fn output(shape: Vec<usize>) -> NirNode {
         shape,
         metadata: Default::default(),
     })
+}
+
+struct FloatBits {
+    single: [u32; 4],
+    double: [u64; 4],
+}
+
+fn insert_special_float_metadata(graph: &mut NirGraph, nan_payload: u16) -> FloatBits {
+    let bits = FloatBits {
+        single: [
+            0x7fc0_0000 | u32::from(nan_payload),
+            f32::INFINITY.to_bits(),
+            f32::NEG_INFINITY.to_bits(),
+            (-0.0f32).to_bits(),
+        ],
+        double: [
+            0x7ff8_0000_0000_0000 | u64::from(nan_payload),
+            f64::INFINITY.to_bits(),
+            f64::NEG_INFINITY.to_bits(),
+            (-0.0f64).to_bits(),
+        ],
+    };
+    graph.metadata.insert(
+        "special_f32".into(),
+        MetadataValue::Tensor(Tensor::from_f32([2, 2], bits.single.map(f32::from_bits)).unwrap()),
+    );
+    graph.metadata.insert(
+        "special_f64".into(),
+        MetadataValue::Tensor(Tensor::from_f64([2, 2], bits.double.map(f64::from_bits)).unwrap()),
+    );
+    bits
+}
+
+/// Check the non-finite tensor words before comparing the remaining graph.
+fn compare_special_float_metadata(
+    graph: &mut NirGraph,
+    decoded: &mut NirGraph,
+    bits: FloatBits,
+) -> Result<(), TestCaseError> {
+    for key in ["special_f32", "special_f64"] {
+        graph.metadata.remove(key).unwrap();
+        let Some(MetadataValue::Tensor(tensor)) = decoded.metadata.remove(key) else {
+            return Err(TestCaseError::fail(format!("missing special tensor {key}")));
+        };
+        prop_assert_eq!(tensor.shape(), &[2, 2]);
+        match (key, tensor.data()) {
+            ("special_f32", TensorData::F32(values)) => {
+                prop_assert_eq!(
+                    values
+                        .iter()
+                        .map(|value| value.to_bits())
+                        .collect::<Vec<_>>(),
+                    bits.single
+                );
+            }
+            ("special_f64", TensorData::F64(values)) => {
+                prop_assert_eq!(
+                    values
+                        .iter()
+                        .map(|value| value.to_bits())
+                        .collect::<Vec<_>>(),
+                    bits.double
+                );
+            }
+            _ => prop_assert!(false, "unexpected dtype at {key}: {:?}", tensor.dtype()),
+        }
+    }
+    Ok(())
+}
+
+fn invalid_wire_graph(
+    mut graph: NirGraph,
+    bad: String,
+    target: u8,
+    part: &str,
+) -> (NirGraph, WriteOptions, &'static str) {
+    let mut opts = WriteOptions::default();
+    let field = match target {
+        0 => {
+            graph.insert_node(bad, input(vec![1])).unwrap();
+            "node name"
+        }
+        1 => {
+            graph.metadata.insert(bad, MetadataValue::Bool(true));
+            "metadata key"
+        }
+        // Disable optional structure validation so edge encoding specifically
+        // rejects the NUL instead of reporting an unknown endpoint.
+        2 => {
+            graph.add_edge(format!("{part}\0source"), "output");
+            opts = opts.with_validation(false);
+            "edge source"
+        }
+        _ => {
+            graph.add_edge("input", format!("{part}\0destination"));
+            opts = opts.with_validation(false);
+            "edge destination"
+        }
+    };
+    (graph, opts, field)
+}
+
+/// Always exercise the exceptional words, even when running just one property case.
+#[test]
+fn special_float_metadata_preserves_bits() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("float-bits.nir");
+    let mut graph = NirGraph::default();
+    let expected = insert_special_float_metadata(&mut graph, 0x1234);
+
+    nir_rs::io::write(&path, &graph).unwrap();
+    let mut decoded = nir_rs::io::read(&path).unwrap();
+    compare_special_float_metadata(&mut graph, &mut decoded, expected).unwrap();
 }
 
 proptest! {
@@ -96,9 +212,47 @@ proptest! {
         assert_eq!(decoded, with_default_version(g));
     }
 
-    /// Illegal link names fail **before** the destination path is replaced.
+    /// Every case covers the entire wire vocabulary, with a small generated
+    /// graph plus optional exceptional floats checked without `PartialEq`.
     #[test]
-    fn illegal_node_name_does_not_clobber_destination(
+    fn all_wire_families_round_trip(
+        case in property_graph::graph_cases(),
+        compress in prop::option::of(0u8..5),
+        nan_payload in 1u16..=u16::MAX,
+        include_special in any::<bool>(),
+    ) {
+        use std::collections::BTreeSet;
+
+        let mut graph = with_default_version(case.graph());
+        graph.validate_structure().unwrap();
+        graph.validate_parameters().unwrap();
+        let wire_types: BTreeSet<_> = graph.nodes.values().map(NirNode::type_name).collect();
+        prop_assert_eq!(wire_types, BTreeSet::from(WIRE_TYPES));
+
+        let special = include_special.then(|| insert_special_float_metadata(&mut graph, nan_payload));
+
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("wire-graph.nir");
+        nir_rs::io::write_with(&path, &graph, &WriteOptions::default().with_compression(compress)).unwrap();
+        let mut decoded = nir_rs::io::read(&path).unwrap();
+        decoded.validate_structure().unwrap();
+
+        if let Some(bits) = special {
+            compare_special_float_metadata(&mut graph, &mut decoded, bits)?;
+        }
+
+        prop_assert_eq!(&decoded.version, &graph.version);
+        prop_assert_eq!(&decoded.metadata, &graph.metadata);
+        prop_assert_eq!(&decoded.edges, &graph.edges);
+        prop_assert_eq!(decoded.len(), graph.len());
+        for (name, node) in &graph.nodes {
+            prop_assert_eq!(decoded.get(name), Some(node), "node {}", name);
+        }
+    }
+
+    /// Illegal names and edge strings fail before staging and never clobber.
+    #[test]
+    fn illegal_wire_name_does_not_clobber_destination(
         bad in prop_oneof![
             Just(String::new()),
             Just("a/b".into()),
@@ -106,8 +260,10 @@ proptest! {
             Just("..".into()),
             Just("x\0y".into()),
         ],
+        target in 0u8..4,
+        part in "[a-z]{1,4}",
     ) {
-        assert!(check_link_name("node name", &bad).is_err());
+        assert!(check_link_name("node or metadata name", &bad).is_err());
 
         let dir = TempDir::new().unwrap();
         let path = dir.path().join("keep.nir");
@@ -120,13 +276,20 @@ proptest! {
         nir_rs::io::write(&path, &good).unwrap();
         let before = std::fs::read(&path).unwrap();
 
-        let mut bad_graph = NirGraph::new();
-        bad_graph.insert_node(bad, input(vec![1])).unwrap();
-        let err = nir_rs::io::write(&path, &bad_graph).unwrap_err();
-        assert!(
-            matches!(err, nir_rs::NirError::InvalidGraph(_)),
-            "expected preflight InvalidGraph, got {err:?}"
-        );
+        // Unlike the existing destination, this path fails immediately if
+        // staging is attempted. It distinguishes preflight from cleanup.
+        let missing_parent = dir.path().join("missing-parent").join("keep.nir");
+        let staging_error = nir_rs::io::write(&missing_parent, &good).unwrap_err();
+        prop_assert!(matches!(staging_error, nir_rs::NirError::Io(_)));
+
+        let (bad_graph, opts, field) = invalid_wire_graph(good, bad, target, &part);
+        for destination in [&path, &missing_parent] {
+            let err = nir_rs::io::write_with(destination, &bad_graph, &opts).unwrap_err();
+            prop_assert!(
+                matches!(&err, nir_rs::NirError::InvalidGraph(_)) && err.to_string().contains(field),
+                "expected preflight error for {field} at {destination:?}, got {err:?}"
+            );
+        }
         let after = std::fs::read(&path).unwrap();
         assert_eq!(before, after, "destination must be unchanged after preflight reject");
     }
