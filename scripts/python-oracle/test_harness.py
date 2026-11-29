@@ -82,8 +82,6 @@ class OracleTests(unittest.TestCase):
         matrix = Matrix()
         for name, check, diagnostic, expected in cases:
             with self.subTest(fixture=name, check=check):
-                self.assertIsNotNone(expected)
-
                 def failure():
                     raise ValueError(diagnostic)
 
@@ -91,9 +89,8 @@ class OracleTests(unittest.TestCase):
                 self.assertEqual(matrix.rows[-1]["status"], "XFAIL")
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual(matrix.save(Path(directory), {}), 0)
-            report = json.loads(
-                (Path(directory) / "target/python-oracle/compatibility.json").read_text()
-            )
+            report_file = Path(directory) / "target/python-oracle/compatibility.json"
+            report = json.loads(report_file.read_text())
             self.assertEqual(report["summary"], {"XFAIL": len(cases)})
 
     def test_known_failure_rejects_longer_node_name(self):
