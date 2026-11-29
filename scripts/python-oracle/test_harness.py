@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from graphs import equal
 from matrix import Matrix, write_artifact
-from run import rust_failure
+from run import python_failure, rust_failure
 
 
 class OracleTests(unittest.TestCase):
@@ -40,6 +40,58 @@ class OracleTests(unittest.TestCase):
                 ).read_text()
             )
             self.assertEqual(report["summary"], {"XFAIL": 1, "FAIL": 1, "XPASS": 1})
+
+    def test_observed_diagnostics_match_production_expectations(self):
+        nested = (
+            "braille_noDelay_bias_zero_subgraph.nir",
+            "braille_noDelay_noBias_subtract_subgraph.nir",
+        )
+        python_nested = (
+            "Edge ('input', 'lif') references destination node 'lif' "
+            "which does not exist in the graph. "
+            "Available nodes: ['input', 'lif1', 'lin', 'output']"
+        )
+        rust_nested = 'invalid graph: in subgraph "lif1": missing node: lif'
+        cases = [
+            (
+                name,
+                f"python.read(type_check={strict})",
+                python_nested,
+                python_failure(name, strict),
+            )
+            for name in nested
+            for strict in (False, True)
+        ] + [
+            (name, "rust." + check, rust_nested, rust_failure(name, check))
+            for name in nested
+            for check in ("validate_structure", "check_types")
+        ] + [
+            (
+                "lif_rockpool.nir",
+                "python.read(type_check=True)",
+                "Type inference error: type mismatch: 1_LIFNeuronTorch.output: [[1]] -> output.input: [[1 1 1]]",
+                python_failure("lif_rockpool.nir", True),
+            ),
+            (
+                "lif_rockpool.nir",
+                "rust.check_types",
+                "type check failed: type mismatch: 1_LIFNeuronTorch (LIF).output [1] -> output (Output).input [1, 1, 1]",
+                rust_failure("lif_rockpool.nir", "check_types"),
+            ),
+        ]
+        matrix = Matrix()
+        for name, check, diagnostic, expected in cases:
+            with self.subTest(fixture=name, check=check):
+                def failure():
+                    raise ValueError(diagnostic)
+
+                matrix.check((name, "original", check), failure, expected)
+                self.assertEqual(matrix.rows[-1]["status"], "XFAIL")
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(matrix.save(Path(directory), {}), 0)
+            report_file = Path(directory) / "target/python-oracle/compatibility.json"
+            report = json.loads(report_file.read_text())
+            self.assertEqual(report["summary"], {"XFAIL": len(cases)})
 
     def test_known_failure_rejects_longer_node_name(self):
         matrix = Matrix()
