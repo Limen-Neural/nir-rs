@@ -22,9 +22,12 @@ The exact Python/NumPy/h5py/NIR pins are checked before running the corpus.
 
 Reports are always written inside the checkout at `target/python-oracle`.
 `--output` accepts only that literal value; arbitrary destinations are unsupported.
-The directory components must be real directories, and reports are replaced
-atomically through sibling temporary files. Existing regular reports are updated;
-unrelated files are retained. This is normal local artifact handling, not a
+Directory components must not be symlinks or Windows junctions. Both reports
+are staged before publication; a publication error restores the previous reports.
+Each replacement is atomic, but the pair is not atomic to concurrent readers or
+process crashes. If rollback itself fails, backup files are retained and their
+location is reported. Existing regular reports are updated; unrelated files are
+retained. This is normal local artifact handling, not a
 sandbox for a concurrently hostile checkout.
 
 Outputs are `compatibility.json` (schema version 1, environment, summary, rows)

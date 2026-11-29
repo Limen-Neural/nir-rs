@@ -136,7 +136,8 @@ files without Python. The existing macOS/Windows HDF5 CI jobs provision Python
 through conda to install native HDF5; they do not run the Python NIR oracle.
 Limen-Neural (LIM) issue
 [LIM-1311](https://linear.app/rpd-34/issue/LIM-1311) permits the standalone
-`scripts/python-oracle/` harness and its manual/nightly workflow. Keep both
+`scripts/python-oracle/` harness; its manual/nightly workflow is added separately
+in stacked PR #78. Keep both
 out of default PR jobs and the crates.io artifact.
 
 See [REVIEW.md](REVIEW.md) for the local quality bar.
