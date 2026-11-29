@@ -97,3 +97,56 @@ checksummed; no registry access in CI) live under
 and `tests/hdf5_synfire.rs`. All three corpora are kept separate. Hostile /
 malformed HDF5 layouts are generated at runtime in `tests/hdf5_untrusted.rs` —
 keep those separate from the interoperability corpus.
+
+## Opt-in published Python oracle (LIM-1311)
+
+The separate [Python NIR oracle workflow](.github/workflows/python-oracle.yml)
+runs manually (`workflow_dispatch`) and nightly at **04:23 UTC**. It has no
+push/PR trigger and does not change the default CI matrix. Nightly runs start
+only after the workflow reaches the default branch; GitHub's manual dispatch
+also requires the workflow to exist on the default branch first. After that,
+select the intended ref in Actions to test an unmerged branch explicitly.
+
+Reproduce the workflow from the repository root with **Python 3.12.14**,
+**Rust 1.99.0**, and C/C++ build tools, **CMake**, make, and pkg-config:
+
+```bash
+python3.12 -m venv .venv-oracle
+.venv-oracle/bin/python -m pip install -r scripts/python-oracle/requirements.txt
+cargo fmt --manifest-path scripts/python-oracle/Cargo.toml --check
+cargo clippy --locked --manifest-path scripts/python-oracle/Cargo.toml --all-targets --features static-hdf5 -- -D warnings
+.venv-oracle/bin/python -m unittest discover -s scripts/python-oracle -p 'test_*.py'
+.venv-oracle/bin/python scripts/python-oracle/run.py --static-hdf5 --output target/python-oracle
+```
+
+Reports always go to `target/python-oracle` inside the checkout; `--output`
+accepts only that literal value. Reports are staged together and previous reports
+are restored on publication errors, preserving unrelated local files. Individual
+replacements are atomic; the pair is not atomic to concurrent readers or process
+crashes. Failed rollback retains backups and reports their location. Destination
+directory components must not be symbolic links or Windows junctions. This is
+local artifact handling, not a sandbox for a hostile checkout.
+
+The requirements pin **nir 1.0.8**, **NumPy 2.2.6**, and **h5py 3.13.0**.
+The standalone helper's Cargo.lock pins its native Rust dependency graph;
+`--static-hdf5` builds HDF5 and zlib without system libhdf5. Omit the flag only
+when native HDF5 development libraries are installed. Python's h5py wheel uses
+its own HDF5; the report records both native library versions.
+
+The workflow uploads `execution-status.json` plus any generated
+`compatibility.json`, `compatibility.md`, and `run.log` as
+`python-nir-1.0.8-<commit>-<attempt>` for 14 days, including on a failing
+matrix run. The status file records each setup/check/matrix step's outcome even
+when setup fails before the harness starts; it does not invent matrix results.
+The job summary includes the matrix when available, or a pointer to the status
+artifact and failed Actions step. A runner that never starts or can no longer
+execute steps cannot produce or upload evidence.
+No secret or write token is required. Failure diagnostics may include tensor
+values from the public fixtures and synthetic graphs; graph files are not uploaded.
+The scripts and workflow are excluded from crates.io packaging.
+
+Every row is **PASS**, **XFAIL**, **FAIL**, or **XPASS**. XFAIL requires the
+observed diagnostic; FAIL and XPASS fail the command/job. An upstream fix must
+therefore update the explicit expectation, rather than silently becoming green.
+See [oracle coverage and limitations](COMPATIBILITY.md#published-python-oracle-unreleased)
+and the [harness guide](scripts/python-oracle/README.md).
