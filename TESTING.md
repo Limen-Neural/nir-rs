@@ -130,10 +130,14 @@ The standalone helper's Cargo.lock pins its native Rust dependency graph;
 when native HDF5 development libraries are installed. Python's h5py wheel uses
 its own HDF5; the report records both native library versions.
 
-The workflow uploads `compatibility.json`, `compatibility.md`, and `run.log`
-as `python-nir-1.0.8-<commit>-<attempt>` for 14 days, including on a failing
-matrix run. The Markdown matrix also appears in the job summary. Setup failures
-before the runner starts may have no matrix; inspect the failed Actions step.
+The workflow uploads `execution-status.json` plus any generated
+`compatibility.json`, `compatibility.md`, and `run.log` as
+`python-nir-1.0.8-<commit>-<attempt>` for 14 days, including on a failing
+matrix run. The status file records each setup/check/matrix step's outcome even
+when setup fails before the harness starts; it does not invent matrix results.
+The job summary includes the matrix when available, or a pointer to the status
+artifact and failed Actions step. A runner that never starts or can no longer
+execute steps cannot produce or upload evidence.
 No secret or write token is required, and artifacts contain no model weights.
 The scripts and workflow are excluded from crates.io packaging.
 

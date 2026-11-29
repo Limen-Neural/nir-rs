@@ -177,7 +177,7 @@ The opt-in [LIM-1311](https://linear.app/rpd-34/issue/LIM-1311) oracle tests the
 published Python **nir 1.0.8** package against the current Rust checkout. This is
 additional unreleased evidence, not a claim about newer upstream releases or a
 change to default Rust tests. See the exact pinned dependencies, command, and
-manual/nightly artifact instructions in [TESTING.md](TESTING.md#opt-in-published-python-oracle-lim-1311).
+manual/nightly artifact instructions in [TESTING.md](https://github.com/Limen-Neural/nir-rs/blob/main/TESTING.md#opt-in-published-python-oracle-lim-1311).
 
 Each of the eight paper originals and its Rust rewrite gets separate Python
 `type_check=False` and `type_check=True` rows, plus Rust `read`,
