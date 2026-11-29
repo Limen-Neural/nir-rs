@@ -29,7 +29,8 @@ reviews:
       cargo doc --no-deps --features hdf5,hdf5/static,hdf5/zlib
 
     Wire type names must match neuromorphs/NIR exactly (CubaLIF, Conv2d,
-    SumPool2d, …). Keep default Rust tests, PR CI, and Cargo packaging Python-free.
+    SumPool2d, …). Keep the Python NIR oracle out of default Rust tests, PR CI, and Cargo packaging.
+    Existing conda Python provisioning for macOS/Windows native HDF5 CI is unchanged.
     The explicit LIM-1311 exception permits scripts/python-oracle/ and its
     standalone manual/nightly workflow. Prefer private destination directories
     for multi-tenant atomic write residual risks already documented on `write`.
