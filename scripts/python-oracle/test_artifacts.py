@@ -2,7 +2,6 @@
 """Regression checks for fixed artifact boundaries and report rollback."""
 
 import os
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -86,6 +85,9 @@ class ArtifactTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "Windows junction regression")
     def test_windows_junctions_are_rejected_at_both_directory_components(self):
+        # The pinned Windows CPython exposes junction creation directly.
+        import _winapi
+
         for component in ("target", "target/python-oracle"):
             with self.subTest(component=component):
                 with tempfile.TemporaryDirectory() as directory:
@@ -97,12 +99,7 @@ class ArtifactTests(unittest.TestCase):
                     link.parent.mkdir(parents=True, exist_ok=True)
                     sentinel = outside / "compatibility.json"
                     sentinel.write_text("outside report")
-                    command = Path(os.environ["SystemRoot"]) / "System32/cmd.exe"
-                    subprocess.run(
-                        [str(command), "/c", "mklink", "/J", str(link), str(outside)],
-                        check=True,
-                        capture_output=True,
-                    )
+                    _winapi.CreateJunction(str(outside), str(link))
                     try:
                         self.assertTrue(link.is_junction())
                         self.assertFalse(link.is_symlink())
