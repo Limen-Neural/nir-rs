@@ -108,7 +108,8 @@ def write_artifact(directory, name, content):
 
 
 def write_artifacts(directory, contents):
-    """Stage reports together and restore previous files on publication errors.
+    """
+    Stage reports together and restore previous files on publication errors.
 
     Individual renames are atomic; concurrent readers and process crashes are
     outside this local rollback guarantee. Failed rollback retains its backups.

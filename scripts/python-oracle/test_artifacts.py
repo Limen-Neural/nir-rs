@@ -97,8 +97,9 @@ class ArtifactTests(unittest.TestCase):
                     link.parent.mkdir(parents=True, exist_ok=True)
                     sentinel = outside / "compatibility.json"
                     sentinel.write_text("outside report")
+                    command = Path(os.environ["SystemRoot"]) / "System32/cmd.exe"
                     subprocess.run(
-                        ["cmd", "/c", "mklink", "/J", str(link), str(outside)],
+                        [str(command), "/c", "mklink", "/J", str(link), str(outside)],
                         check=True,
                         capture_output=True,
                     )
