@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import re
+import shutil
 import tempfile
 from collections import Counter
 from pathlib import Path
@@ -57,11 +58,6 @@ class Matrix:
             "summary": counts,
             "rows": self.rows,
         }
-        write_artifact(
-            output,
-            "compatibility.json",
-            json.dumps(report, indent=2, sort_keys=True) + "\n",
-        )
         lines = [
             "# Python NIR 1.0.8 interoperability",
             "",
@@ -82,7 +78,14 @@ class Matrix:
                 for k in ("fixture", "variant", "check", "status", "detail")
             ]
             lines.append("| " + " | ".join(cells) + " |")
-        write_artifact(output, "compatibility.md", "\n".join(lines) + "\n")
+        write_artifacts(
+            output,
+            {
+                "compatibility.json": json.dumps(report, indent=2, sort_keys=True)
+                + "\n",
+                "compatibility.md": "\n".join(lines) + "\n",
+            },
+        )
         return 1 if counts.get("FAIL", 0) or counts.get("XPASS", 0) else 0
 
 
@@ -91,22 +94,64 @@ def artifact_directory(repository_root):
     directory = repository_root.resolve(strict=True)
     for component in ("target", "python-oracle"):
         directory = directory / component
-        if directory.is_symlink():
-            raise ValueError(f"artifact directory must not be a symlink: {directory}")
+        if directory.is_symlink() or directory.is_junction():
+            raise ValueError(
+                f"artifact directory must not be a symlink or junction: {directory}"
+            )
         directory.mkdir(exist_ok=True)
     return directory
 
 
 def write_artifact(directory, name, content):
-    """Replace one fixed-name report atomically using a sibling temporary file."""
-    temporary = None
+    """Replace one fixed-name report using the same staged publication path."""
+    write_artifacts(directory, {name: content})
+
+
+def write_artifacts(directory, contents):
+    """Stage reports together and restore previous files on publication errors.
+
+    Individual renames are atomic; concurrent readers and process crashes are
+    outside this local rollback guarantee. Failed rollback retains its backups.
+    """
+    staging = Path(tempfile.mkdtemp(dir=directory, prefix=".reports-"))
+    backups = {}
+    published = []
+    cleanup = True
     try:
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=directory, prefix=".report-", delete=False
-        ) as stream:
-            temporary = Path(stream.name)
-            stream.write(content)
-        temporary.replace(directory / name)
+        for name, content in contents.items():
+            (staging / name).write_text(content, encoding="utf-8")
+        publish_reports(directory, staging, backups, published)
+    except OSError:
+        try:
+            restore_reports(backups, published)
+        except OSError as error:
+            cleanup = False
+            raise RuntimeError(
+                f"report rollback failed; backups retained at {staging}"
+            ) from error
+        raise
     finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
+        if cleanup:
+            shutil.rmtree(staging)
+
+
+def publish_reports(directory, staging, backups, published):
+    """Keep original entries beside staged files until every rename succeeds."""
+    for staged in sorted(staging.iterdir()):
+        destination = directory / staged.name
+        if destination.is_dir():
+            raise IsADirectoryError(f"report destination is a directory: {destination}")
+        if destination.exists() or destination.is_symlink():
+            backup = staging / (staged.name + ".previous")
+            destination.replace(backup)
+            backups[destination] = backup
+        staged.replace(destination)
+        published.append(destination)
+
+
+def restore_reports(backups, published):
+    """Remove new reports and put each previous directory entry back."""
+    for destination in reversed(published):
+        destination.unlink()
+    for destination, backup in backups.items():
+        backup.replace(destination)

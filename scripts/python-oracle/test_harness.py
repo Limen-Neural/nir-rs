@@ -82,7 +82,7 @@ class OracleTests(unittest.TestCase):
         matrix = Matrix()
         for name, check, diagnostic, expected in cases:
             with self.subTest(fixture=name, check=check):
-                def failure():
+                def failure(diagnostic=diagnostic):
                     raise ValueError(diagnostic)
 
                 matrix.check((name, "original", check), failure, expected)

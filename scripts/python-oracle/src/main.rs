@@ -8,7 +8,7 @@ use nir_rs::nodes::{
 use nir_rs::types::Tensor;
 use nir_rs::{NirGraph, NirNode};
 use serde_json::{Value, json};
-use std::{env, error::Error, path::Path};
+use std::{env, error::Error, ffi::OsString, path::Path};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -251,13 +251,21 @@ fn assert_synthetic(path: &Path) -> Result<()> {
 
 fn main() -> Result<()> {
     // Preserve OS-native path arguments; only command names need text matching.
-    let args: Vec<_> = env::args_os().skip(1).collect();
+    let args: Vec<OsString> = env::args_os().skip(1).collect();
     match args.as_slice() {
-        [command, path] if command == "generate" => generate(Path::new(path)),
-        [command, path] if command == "inspect" => inspect(Path::new(path)),
-        [command, path] if command == "assert-synthetic" => assert_synthetic(Path::new(path)),
+        [command, path] => {
+            let path: &Path = Path::new(path);
+            match command.to_str() {
+                Some("generate") => generate(path),
+                Some("inspect") => inspect(path),
+                Some("assert-synthetic") => assert_synthetic(path),
+                _ => Err("expected inspect/generate/assert-synthetic PATH".into()),
+            }
+        }
         [command, path, output, validation] if command == "rewrite" => {
-            rewrite(Path::new(path), Path::new(output), validation)
+            let path: &Path = Path::new(path);
+            let output: &Path = Path::new(output);
+            rewrite(path, output, validation)
         }
         _ => Err("expected inspect/generate/assert-synthetic PATH or rewrite INPUT OUTPUT validate/no-validate".into()),
     }
