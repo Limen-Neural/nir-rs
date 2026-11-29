@@ -120,9 +120,12 @@ cargo clippy --locked --manifest-path scripts/python-oracle/Cargo.toml --all-tar
 ```
 
 Reports always go to `target/python-oracle` inside the checkout; `--output`
-accepts only that literal value. Report files use atomic replacement, preserving
-unrelated local files. The destination directory components must not be symbolic
-links. This is local artifact handling, not a sandbox for a hostile checkout.
+accepts only that literal value. Reports are staged together and previous reports
+are restored on publication errors, preserving unrelated local files. Individual
+replacements are atomic; the pair is not atomic to concurrent readers or process
+crashes. Failed rollback retains backups and reports their location. Destination
+directory components must not be symbolic links or Windows junctions. This is
+local artifact handling, not a sandbox for a hostile checkout.
 
 The requirements pin **nir 1.0.8**, **NumPy 2.2.6**, and **h5py 3.13.0**.
 The standalone helper's Cargo.lock pins its native Rust dependency graph;
@@ -138,7 +141,8 @@ when setup fails before the harness starts; it does not invent matrix results.
 The job summary includes the matrix when available, or a pointer to the status
 artifact and failed Actions step. A runner that never starts or can no longer
 execute steps cannot produce or upload evidence.
-No secret or write token is required, and artifacts contain no model weights.
+No secret or write token is required. Failure diagnostics may include tensor
+values from the public fixtures and synthetic graphs; graph files are not uploaded.
 The scripts and workflow are excluded from crates.io packaging.
 
 Every row is **PASS**, **XFAIL**, **FAIL**, or **XPASS**. XFAIL requires the

@@ -46,6 +46,12 @@ jobs:
       - name: Install native build tools
         id: native
         run: |
+          # Match the existing CI workaround for failing optional image feeds.
+          for f in /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure*; do
+            if [ -e "$f" ]; then
+              sudo mv "$f" "${f}.disabled"
+            fi
+          done
           sudo apt-get update
           sudo apt-get install -y build-essential cmake pkg-config
 
