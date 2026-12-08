@@ -250,7 +250,8 @@ fn assert_synthetic(path: &Path) -> Result<()> {
 }
 
 fn main() -> Result<()> {
-    // Preserve OS-native path arguments; only command names need text matching.
+    // Preserve OS-native paths and discard argv[0], which the caller controls.
+    // nosemgrep: rust.lang.security.args-os.args-os
     let args: Vec<OsString> = env::args_os().skip(1).collect();
     match args.as_slice() {
         [command, path] => {
