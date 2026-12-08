@@ -1,6 +1,4 @@
 ---
-engines:
-  metric:
-    exclude_paths:
-      # Cargo generates this file. Keep the pinned dependency data in version control.
-      - "scripts/python-oracle/Cargo.lock"
+exclude_paths:
+  # Cargo generates this file. Keep the pinned dependency data in version control.
+  - "scripts/python-oracle/Cargo.lock"
