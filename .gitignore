@@ -20,3 +20,6 @@
 
 # Binary
 /target
+
+# Local opt-in Python oracle environment
+/.venv-oracle/

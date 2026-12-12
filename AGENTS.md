@@ -131,9 +131,14 @@ The editor-specific development containers include Rust 1.99.0 and
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | GitHub Actions quality bar (`fmt` / `test` / `clippy` / `doc`) |
 | [`.github/workflows/package.yml`](.github/workflows/package.yml) | Package artifact + public-API semver gate |
 
-**No Python.** Wire compatibility is verified by reading real `.nir` files
-vendored from upstream under `tests/fixtures/` — do not add Python scripts,
-Python test harnesses, or a Python step to CI.
+**No Python oracle in default CI.** Normal Cargo tests read vendored `.nir`
+files without Python. The existing macOS/Windows HDF5 CI jobs provision Python
+through conda to install native HDF5; they do not run the Python NIR oracle.
+Limen-Neural (LIM) issue
+[LIM-1311](https://linear.app/rpd-34/issue/LIM-1311) permits the standalone
+`scripts/python-oracle/` harness; its manual/nightly workflow is added separately
+in stacked PR #78. Keep both
+out of default PR jobs and the crates.io artifact.
 
 See [REVIEW.md](REVIEW.md) for the local quality bar.
 
