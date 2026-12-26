@@ -11,6 +11,7 @@
 mod common;
 
 use common::synfire_manifest::{self, SynfireRecord, label};
+use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
@@ -27,6 +28,14 @@ const PINNED: [(&str, &str); 5] = [
     ("pabogdan/brailernn", "1.0.1"),
     ("jegp/swavelet", "1.0.0"),
 ];
+
+fn sha256_hex(path: &Path) -> String {
+    let bytes = fs::read(path).unwrap_or_else(|e| panic!("reading {}: {e}", path.display()));
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
 
 fn records() -> Vec<SynfireRecord> {
     let text = fs::read_to_string(MANIFEST).unwrap_or_else(|e| panic!("reading {MANIFEST}: {e}"));
@@ -85,10 +94,22 @@ fn synfire_fixtures_match_manifest_sha256() {
             // Every committed record (`supported`, `unsupported-valid`,
             // `malformed`) vendors bytes that must hash-match the manifest.
             _ => {
-                let dir = Path::new(DIR);
-                if let Err(err) = rec.check_sha256(dir) {
-                    panic!("{l}: {err}");
-                }
+                let file = rec
+                    .file
+                    .as_ref()
+                    .unwrap_or_else(|| panic!("{l} is missing a file key"));
+                let digest = rec
+                    .sha256
+                    .as_ref()
+                    .unwrap_or_else(|| panic!("{l} is missing a sha256 key"));
+                let path = Path::new(DIR).join(file);
+                let actual = sha256_hex(&path);
+                assert_eq!(
+                    &actual,
+                    digest,
+                    "{} SHA-256 does not match MANIFEST.toml",
+                    label(&rec)
+                );
             }
         }
     }
