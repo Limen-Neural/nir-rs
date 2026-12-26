@@ -229,6 +229,11 @@ pub fn inventory(graph: &NirGraph) -> Vec<String> {
         .collect()
 }
 
+/// Format the SHA-256 of fixture bytes as lowercase hexadecimal.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+
 impl SynfireRecord {
     /// Check a local artifact against its pinned digest.
     pub fn check_sha256(&self, dir: &Path) -> Result<(), String> {
@@ -236,7 +241,7 @@ impl SynfireRecord {
         let expected = self.sha256.as_deref().ok_or("missing sha256 key")?;
         let path = dir.join(file);
         let bytes = fs::read(&path).map_err(|err| format!("reading {}: {err}", path.display()))?;
-        let actual = format!("{:x}", Sha256::digest(bytes));
+        let actual = sha256_hex(&bytes);
         if actual != expected {
             return Err(format!(
                 "SHA-256 mismatch: expected {expected}, got {actual}"
