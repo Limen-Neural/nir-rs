@@ -13,7 +13,7 @@ mod common;
 use common::synfire_manifest::{self, SynfireRecord, label};
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::Path;
+use std::path::PathBuf;
 
 const DIR: &str = "tests/fixtures/synfire";
 const MANIFEST: &str = "tests/fixtures/synfire/MANIFEST.toml";
@@ -64,6 +64,7 @@ fn manifest_records_exactly_the_five_pinned_models() {
 
 #[test]
 fn synfire_fixtures_match_manifest_sha256() {
+    let dir = PathBuf::from(DIR);
     for rec in records() {
         let l = label(&rec);
         // Inaccessible records describe artifacts that cannot be vendored.
@@ -80,7 +81,7 @@ fn synfire_fixtures_match_manifest_sha256() {
         }
 
         // Every vendored artifact must match its independent manifest digest.
-        let result = rec.check_sha256(Path::new(DIR));
+        let result = rec.check_sha256(dir.as_path());
         result.unwrap_or_else(|err| panic!("{l}: {err}"));
     }
 }
