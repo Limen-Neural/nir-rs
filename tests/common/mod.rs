@@ -46,7 +46,7 @@ pub fn assert_err<T>(
     };
     // Compare discriminants against a dummy so the variant is checked without
     // depending on the payload.
-    let dummy = expected_variant(String::new());
+    let dummy = expected_variant(String::default());
     assert_eq!(
         std::mem::discriminant(&err),
         std::mem::discriminant(&dummy),
@@ -69,7 +69,7 @@ pub fn assert_err<T>(
 pub fn input(shape: Vec<usize>) -> NirNode {
     NirNode::Input(Input {
         shape,
-        metadata: Default::default(),
+        metadata: nir_rs::types::MetadataMap::default(),
     })
 }
 
@@ -87,7 +87,7 @@ pub fn write_then(
             "output",
             NirNode::Output(Output {
                 shape: vec![1],
-                metadata: Default::default(),
+                metadata: nir_rs::types::MetadataMap::default(),
             }),
         )
         .unwrap();
