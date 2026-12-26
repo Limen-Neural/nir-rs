@@ -48,7 +48,7 @@ fn unchanged_artifact_matches_manifest() {
     let dir = TempDir::new().unwrap();
     let path = dir.path().join(rec.file.as_ref().unwrap());
     fs::write(&path, b"abc").unwrap();
-    check_sha256(&path, rec.sha256.as_deref().unwrap()).unwrap();
+    check_sha256(&rec, dir.path()).unwrap();
     check_topology(&rec, &toy_graph()).unwrap();
 }
 
@@ -56,10 +56,10 @@ fn unchanged_artifact_matches_manifest() {
 fn changed_bytes_report_digest_mismatch() {
     let rec = fixture();
     let dir = TempDir::new().unwrap();
-    let path = dir.path().join(rec.file.unwrap());
+    let path = dir.path().join(rec.file.as_ref().unwrap());
     fs::write(&path, b"abd").unwrap();
     let expected = rec.sha256.as_deref().unwrap();
-    let err = check_sha256(&path, expected).unwrap_err();
+    let err = check_sha256(&rec, dir.path()).unwrap_err();
     assert!(err.starts_with("SHA-256 mismatch:"));
     assert!(err.contains(expected));
 }
@@ -68,8 +68,8 @@ fn changed_bytes_report_digest_mismatch() {
 fn missing_artifact_reports_read_failure() {
     let rec = fixture();
     let dir = TempDir::new().unwrap();
-    let path = dir.path().join(rec.file.unwrap());
-    let err = check_sha256(&path, rec.sha256.as_deref().unwrap()).unwrap_err();
+    let path = dir.path().join(rec.file.as_ref().unwrap());
+    let err = check_sha256(&rec, dir.path()).unwrap_err();
     assert!(err.starts_with(&format!("reading {}:", path.display())));
 }
 

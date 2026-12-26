@@ -85,16 +85,7 @@ fn synfire_fixtures_match_manifest_sha256() {
             // Every committed record (`supported`, `unsupported-valid`,
             // `malformed`) vendors bytes that must hash-match the manifest.
             _ => {
-                let file = rec
-                    .file
-                    .as_ref()
-                    .unwrap_or_else(|| panic!("{l} is missing a file key"));
-                let digest = rec
-                    .sha256
-                    .as_ref()
-                    .unwrap_or_else(|| panic!("{l} is missing a sha256 key"));
-                let path = Path::new(DIR).join(file);
-                synfire_manifest::check_sha256(&path, digest)
+                synfire_manifest::check_sha256(&rec, Path::new(DIR))
                     .unwrap_or_else(|err| panic!("{l}: {err}"));
             }
         }

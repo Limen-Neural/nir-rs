@@ -85,7 +85,7 @@ fn string(value: &str) -> String {
 ///
 /// Returns an empty vec for `[]`. Only handles the single-line array form the
 /// manifest uses.
-fn list(key: &str, value: &str) -> Vec<String> {
+fn list((key, value): (&str, &str)) -> Vec<String> {
     let inner = value
         .strip_prefix('[')
         .and_then(|s| s.strip_suffix(']'))
@@ -112,10 +112,8 @@ fn list(key: &str, value: &str) -> Vec<String> {
 /// `license`, `nested_node_types` vs `nested`) need no precedence order.
 /// Unrecognized keys (`registry_url`, `producer`, `covers`, `auth_required`,
 /// ...) are provenance-only and left untouched.
-fn apply_field(rec: &mut SynfireRecord, line: &str) {
-    let Some((key, value)) = line.split_once(" = ") else {
-        return;
-    };
+fn apply_field(rec: &mut SynfireRecord, field: (&str, &str)) {
+    let (key, value) = field;
     match key {
         "synfire_model" => rec.synfire_model = string(value),
         "synfire_version" => rec.synfire_version = string(value),
@@ -132,10 +130,10 @@ fn apply_field(rec: &mut SynfireRecord, line: &str) {
         "reason" => rec.reason = Some(string(value)),
         "node_count" => rec.node_count = value.parse().ok(),
         "edge_count" => rec.edge_count = value.parse().ok(),
-        "node_types" => rec.node_types = list(key, value),
-        "nested_node_types" => rec.nested_node_types = list(key, value),
-        "nested" => rec.nested = list(key, value),
-        "follow_up" => rec.follow_up = list(key, value),
+        "node_types" => rec.node_types = list(field),
+        "nested_node_types" => rec.nested_node_types = list(field),
+        "nested" => rec.nested = list(field),
+        "follow_up" => rec.follow_up = list(field),
         _ => {}
     }
 }
@@ -163,7 +161,9 @@ pub fn read_manifest(text: &str) -> Vec<SynfireRecord> {
             // Still in the file-level header; skip.
             continue;
         };
-        apply_field(rec, trimmed);
+        if let Some(field) = trimmed.split_once(" = ") {
+            apply_field(rec, field);
+        }
     }
     if let Some(rec) = current.take() {
         records.push(rec);
@@ -230,8 +230,11 @@ pub fn inventory(graph: &NirGraph) -> Vec<String> {
 }
 
 /// Check a local artifact against its pinned digest.
-pub fn check_sha256(path: &Path, expected: &str) -> Result<(), String> {
-    let bytes = fs::read(path).map_err(|err| format!("reading {}: {err}", path.display()))?;
+pub fn check_sha256(rec: &SynfireRecord, dir: &Path) -> Result<(), String> {
+    let file = rec.file.as_deref().ok_or("missing file key")?;
+    let expected = rec.sha256.as_deref().ok_or("missing sha256 key")?;
+    let path = dir.join(file);
+    let bytes = fs::read(&path).map_err(|err| format!("reading {}: {err}", path.display()))?;
     let actual = format!("{:x}", Sha256::digest(bytes));
     if actual != expected {
         return Err(format!(
