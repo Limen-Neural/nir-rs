@@ -40,7 +40,7 @@ fn read(name: &str) -> NirGraph {
 
 fn records() -> Vec<SynfireRecord> {
     let text = fs::read_to_string(MANIFEST).unwrap_or_else(|e| panic!("reading {MANIFEST}: {e}"));
-    synfire_manifest::read_manifest(&text)
+    synfire_manifest::read_manifest(text.lines())
 }
 
 /// Sorted `(name, wire type)` pairs, matching the `read` sort order.

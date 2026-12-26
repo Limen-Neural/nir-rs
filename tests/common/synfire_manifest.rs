@@ -85,7 +85,7 @@ fn string(value: &str) -> String {
 ///
 /// Returns an empty vec for `[]`. Only handles the single-line array form the
 /// manifest uses.
-fn list((key, value): (&str, &str)) -> Vec<String> {
+fn list(key: &str, value: &str) -> Vec<String> {
     let inner = value
         .strip_prefix('[')
         .and_then(|s| s.strip_suffix(']'))
@@ -112,8 +112,10 @@ fn list((key, value): (&str, &str)) -> Vec<String> {
 /// `license`, `nested_node_types` vs `nested`) need no precedence order.
 /// Unrecognized keys (`registry_url`, `producer`, `covers`, `auth_required`,
 /// ...) are provenance-only and left untouched.
-fn apply_field(rec: &mut SynfireRecord, field: (&str, &str)) {
-    let (key, value) = field;
+fn apply_field(rec: &mut SynfireRecord, line: &str) {
+    let Some((key, value)) = line.split_once(" = ") else {
+        return;
+    };
     match key {
         "synfire_model" => rec.synfire_model = string(value),
         "synfire_version" => rec.synfire_version = string(value),
@@ -130,10 +132,10 @@ fn apply_field(rec: &mut SynfireRecord, field: (&str, &str)) {
         "reason" => rec.reason = Some(string(value)),
         "node_count" => rec.node_count = value.parse().ok(),
         "edge_count" => rec.edge_count = value.parse().ok(),
-        "node_types" => rec.node_types = list(field),
-        "nested_node_types" => rec.nested_node_types = list(field),
-        "nested" => rec.nested = list(field),
-        "follow_up" => rec.follow_up = list(field),
+        "node_types" => rec.node_types = list(key, value),
+        "nested_node_types" => rec.nested_node_types = list(key, value),
+        "nested" => rec.nested = list(key, value),
+        "follow_up" => rec.follow_up = list(key, value),
         _ => {}
     }
 }
@@ -144,11 +146,11 @@ fn apply_field(rec: &mut SynfireRecord, field: (&str, &str)) {
 /// and reads one `key = value` pair per line inside each block. File-level
 /// keys above the first `[[fixture]]` header are ignored.
 #[must_use]
-pub fn read_manifest(text: &str) -> Vec<SynfireRecord> {
+pub fn read_manifest(lines: std::str::Lines<'_>) -> Vec<SynfireRecord> {
     let mut records = Vec::new();
     let mut current: Option<SynfireRecord> = None;
 
-    for line in text.lines() {
+    for line in lines {
         let trimmed = line.trim();
         if trimmed == "[[fixture]]" {
             if let Some(rec) = current.take() {
@@ -161,9 +163,7 @@ pub fn read_manifest(text: &str) -> Vec<SynfireRecord> {
             // Still in the file-level header; skip.
             continue;
         };
-        if let Some(field) = trimmed.split_once(" = ") {
-            apply_field(rec, field);
-        }
+        apply_field(rec, trimmed);
     }
     if let Some(rec) = current.take() {
         records.push(rec);
