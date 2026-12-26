@@ -96,24 +96,8 @@ fn assert_supported(rec: &SynfireRecord) {
         rec.nir_version.as_deref(),
         "{l} embedded /version mismatch"
     );
-    assert_eq!(
-        Some(g.nodes.len()),
-        rec.node_count,
-        "{l} node_count mismatch"
-    );
-
+    synfire_manifest::check_topology(rec, &g).unwrap_or_else(|err| panic!("{l}: {err}"));
     assert_nested_graphs(rec, &g, &l);
-
-    assert_eq!(
-        Some(g.edges.len()),
-        rec.edge_count,
-        "{l} edge_count mismatch"
-    );
-    assert_eq!(
-        inventory(&g),
-        rec.node_types,
-        "{l} node_types inventory mismatch"
-    );
 }
 
 /// Assert the nested-subgraph facts for a `supported` record.

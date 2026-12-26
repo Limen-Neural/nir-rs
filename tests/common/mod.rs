@@ -18,9 +18,7 @@
 
 /// Hand-written reader + helpers for the Synfire fixture manifest.
 ///
-/// Feature-independent: it uses only the always-compiled graph model
-/// (`NirGraph`, `NirNode`, `NirError`), so both the default-feature checksum /
-/// attribution tests and the hdf5-gated load test can share it.
+/// Available to the default-feature fixture tests and the HDF5 load tests.
 pub mod synfire_manifest;
 
 #[cfg(feature = "hdf5")]

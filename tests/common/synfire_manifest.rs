@@ -8,14 +8,15 @@
 //! adding dependencies, so this mirrors the `quoted_value` line-parser idiom
 //! from `tests/hf_fixture_checksums.rs`.
 //!
-//! Every record field is observed by loading the committed `.nir` bytes
-//! through `nir_rs::io::read` + `validate_structure()`; nothing here contacts
-//! the registry or authenticates. The helpers ([`label`],
-//! [`nir_error_variant_name`], [`inventory`]) use only the always-compiled
-//! graph model, so this module needs no `hdf5` feature gate.
+//! The manifest records provenance and observations from the committed bytes.
+//! The helpers compare local checksums and in-memory graph topology without
+//! loading HDF5 or contacting the registry.
 
 use nir_rs::error::NirError;
 use nir_rs::graph::NirGraph;
+use sha2::{Digest, Sha256};
+use std::fs;
+use std::path::Path;
 
 /// One `[[fixture]]` block from the manifest.
 ///
@@ -226,4 +227,42 @@ pub fn inventory(graph: &NirGraph) -> Vec<String> {
         .into_iter()
         .map(|(ty, count)| format!("{ty}:{count}"))
         .collect()
+}
+
+/// Check a local artifact against its pinned digest.
+pub fn check_sha256(path: &Path, expected: &str) -> Result<(), String> {
+    let bytes = fs::read(path).map_err(|err| format!("reading {}: {err}", path.display()))?;
+    let actual = format!("{:x}", Sha256::digest(bytes));
+    if actual != expected {
+        return Err(format!(
+            "SHA-256 mismatch: expected {expected}, got {actual}"
+        ));
+    }
+    Ok(())
+}
+
+/// Compare the observed root topology with the pinned manifest facts.
+pub fn check_topology(rec: &SynfireRecord, graph: &NirGraph) -> Result<(), String> {
+    let nodes = graph.nodes.len();
+    if rec.node_count != Some(nodes) {
+        return Err(format!(
+            "node_count mismatch: expected {:?}, got {nodes}",
+            rec.node_count
+        ));
+    }
+    let edges = graph.edges.len();
+    if rec.edge_count != Some(edges) {
+        return Err(format!(
+            "edge_count mismatch: expected {:?}, got {edges}",
+            rec.edge_count
+        ));
+    }
+    let types = inventory(graph);
+    if rec.node_types != types {
+        return Err(format!(
+            "node_types inventory mismatch: expected {:?}, got {types:?}",
+            rec.node_types
+        ));
+    }
+    Ok(())
 }

@@ -98,6 +98,12 @@ and `tests/hdf5_synfire.rs`. All three corpora are kept separate. Hostile /
 malformed HDF5 layouts are generated at runtime in `tests/hdf5_untrusted.rs` —
 keep those separate from the interoperability corpus.
 
+The default-feature `synfire_manifest_comparison` tests exercise the same
+checksum and root topology checks with invented bytes and in-memory graphs.
+Run them with `cargo test --locked --offline --test synfire_manifest_comparison`.
+The scheduled live registry check, failure reporting, and corpus expansion
+are tracked in [#71](https://github.com/Limen-Neural/nir-rs/issues/71).
+
 ## Opt-in published Python oracle (LIM-1311)
 
 The separate [Python NIR oracle workflow](.github/workflows/python-oracle.yml)
