@@ -11,10 +11,9 @@
 mod common;
 
 use common::synfire_manifest::{self, SynfireRecord, label};
-use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::Path;
+use std::path::PathBuf;
 
 const DIR: &str = "tests/fixtures/synfire";
 const MANIFEST: &str = "tests/fixtures/synfire/MANIFEST.toml";
@@ -29,17 +28,9 @@ const PINNED: [(&str, &str); 5] = [
     ("jegp/swavelet", "1.0.0"),
 ];
 
-fn sha256_hex(path: &Path) -> String {
-    let bytes = fs::read(path).unwrap_or_else(|e| panic!("reading {}: {e}", path.display()));
-    Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
-}
-
 fn records() -> Vec<SynfireRecord> {
     let text = fs::read_to_string(MANIFEST).unwrap_or_else(|e| panic!("reading {MANIFEST}: {e}"));
-    synfire_manifest::read_manifest(&text)
+    synfire_manifest::read_manifest(text.lines())
 }
 
 /// Sum of the `:<count>` suffixes in a sorted inventory list.
@@ -73,45 +64,25 @@ fn manifest_records_exactly_the_five_pinned_models() {
 
 #[test]
 fn synfire_fixtures_match_manifest_sha256() {
+    let dir = PathBuf::from(DIR);
     for rec in records() {
         let l = label(&rec);
-        match rec.status.as_str() {
-            // An `inaccessible` model could not be redistributed or retrieved,
-            // so no bytes are vendored: it must declare neither a file nor a
-            // digest. This branch will not fire in the current all-`supported`
-            // corpus, but keeps the checksum suite from panicking on a future
-            // re-pull that records one.
-            "inaccessible" => {
-                assert!(
-                    rec.file.is_none(),
-                    "{l} inaccessible record must not commit a file"
-                );
-                assert!(
-                    rec.sha256.is_none(),
-                    "{l} inaccessible record must not record a sha256"
-                );
-            }
-            // Every committed record (`supported`, `unsupported-valid`,
-            // `malformed`) vendors bytes that must hash-match the manifest.
-            _ => {
-                let file = rec
-                    .file
-                    .as_ref()
-                    .unwrap_or_else(|| panic!("{l} is missing a file key"));
-                let digest = rec
-                    .sha256
-                    .as_ref()
-                    .unwrap_or_else(|| panic!("{l} is missing a sha256 key"));
-                let path = Path::new(DIR).join(file);
-                let actual = sha256_hex(&path);
-                assert_eq!(
-                    &actual,
-                    digest,
-                    "{} SHA-256 does not match MANIFEST.toml",
-                    label(&rec)
-                );
-            }
+        // Inaccessible records describe artifacts that cannot be vendored.
+        if rec.status == "inaccessible" {
+            assert!(
+                rec.file.is_none(),
+                "{l} inaccessible record must not commit a file"
+            );
+            assert!(
+                rec.sha256.is_none(),
+                "{l} inaccessible record must not record a sha256"
+            );
+            continue;
         }
+
+        // Every vendored artifact must match its independent manifest digest.
+        let result = rec.check_sha256(dir.as_path());
+        result.unwrap_or_else(|err| panic!("{l}: {err}"));
     }
 }
 
