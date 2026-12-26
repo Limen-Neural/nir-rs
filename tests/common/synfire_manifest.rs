@@ -235,8 +235,8 @@ fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 impl SynfireRecord {
-    /// Check a local artifact against its pinned digest.
-    pub fn check_sha256(&self, dir: &Path) -> Result<(), String> {
+    /// Return the local artifact's digest after verifying it against the manifest.
+    pub fn check_sha256(&self, dir: &Path) -> Result<String, String> {
         let file = self.file.as_deref().ok_or("missing file key")?;
         let expected = self.sha256.as_deref().ok_or("missing sha256 key")?;
         let path = dir.join(file);
@@ -247,7 +247,7 @@ impl SynfireRecord {
                 "SHA-256 mismatch: expected {expected}, got {actual}"
             ));
         }
-        Ok(())
+        Ok(actual)
     }
 }
 

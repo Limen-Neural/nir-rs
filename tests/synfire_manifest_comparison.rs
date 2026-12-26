@@ -49,7 +49,8 @@ fn unchanged_artifact_matches_manifest() {
     let dir = TempDir::new().unwrap();
     let path = dir.path().join(rec.file.as_ref().unwrap());
     fs::write(&path, b"abc").unwrap();
-    rec.check_sha256(dir.path()).unwrap();
+    let digest = rec.check_sha256(dir.path()).unwrap();
+    assert_eq!(Some(digest.as_str()), rec.sha256.as_deref());
     check_topology(&rec, &toy_graph()).unwrap();
 }
 
