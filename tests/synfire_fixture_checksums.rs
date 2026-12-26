@@ -86,7 +86,7 @@ fn synfire_fixtures_match_manifest_sha256() {
             // `malformed`) vendors bytes that must hash-match the manifest.
             _ => {
                 let dir = Path::new(DIR);
-                if let Err(err) = synfire_manifest::check_sha256(&rec, dir) {
+                if let Err(err) = rec.check_sha256(dir) {
                     panic!("{l}: {err}");
                 }
             }

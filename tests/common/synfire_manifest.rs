@@ -229,19 +229,21 @@ pub fn inventory(graph: &NirGraph) -> Vec<String> {
         .collect()
 }
 
-/// Check a local artifact against its pinned digest.
-pub fn check_sha256(rec: &SynfireRecord, dir: &Path) -> Result<(), String> {
-    let file = rec.file.as_deref().ok_or("missing file key")?;
-    let expected = rec.sha256.as_deref().ok_or("missing sha256 key")?;
-    let path = dir.join(file);
-    let bytes = fs::read(&path).map_err(|err| format!("reading {}: {err}", path.display()))?;
-    let actual = format!("{:x}", Sha256::digest(bytes));
-    if actual != expected {
-        return Err(format!(
-            "SHA-256 mismatch: expected {expected}, got {actual}"
-        ));
+impl SynfireRecord {
+    /// Check a local artifact against its pinned digest.
+    pub fn check_sha256(&self, dir: &Path) -> Result<(), String> {
+        let file = self.file.as_deref().ok_or("missing file key")?;
+        let expected = self.sha256.as_deref().ok_or("missing sha256 key")?;
+        let path = dir.join(file);
+        let bytes = fs::read(&path).map_err(|err| format!("reading {}: {err}", path.display()))?;
+        let actual = format!("{:x}", Sha256::digest(bytes));
+        if actual != expected {
+            return Err(format!(
+                "SHA-256 mismatch: expected {expected}, got {actual}"
+            ));
+        }
+        Ok(())
     }
-    Ok(())
 }
 
 /// Compare the observed root topology with the pinned manifest facts.

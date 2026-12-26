@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::synfire_manifest::{SynfireRecord, check_sha256, check_topology, read_manifest};
+use common::synfire_manifest::{SynfireRecord, check_topology, read_manifest};
 use nir_rs::nodes::Input;
 use nir_rs::{NirGraph, NirNode};
 use std::fs;
@@ -48,7 +48,7 @@ fn unchanged_artifact_matches_manifest() {
     let dir = TempDir::new().unwrap();
     let path = dir.path().join(rec.file.as_ref().unwrap());
     fs::write(&path, b"abc").unwrap();
-    check_sha256(&rec, dir.path()).unwrap();
+    rec.check_sha256(dir.path()).unwrap();
     check_topology(&rec, &toy_graph()).unwrap();
 }
 
@@ -59,7 +59,7 @@ fn changed_bytes_report_digest_mismatch() {
     let path = dir.path().join(rec.file.as_ref().unwrap());
     fs::write(&path, b"abd").unwrap();
     let expected = rec.sha256.as_deref().unwrap();
-    let err = check_sha256(&rec, dir.path()).unwrap_err();
+    let err = rec.check_sha256(dir.path()).unwrap_err();
     assert!(err.starts_with("SHA-256 mismatch:"));
     assert!(err.contains(expected));
 }
@@ -69,7 +69,7 @@ fn missing_artifact_reports_read_failure() {
     let rec = fixture();
     let dir = TempDir::new().unwrap();
     let path = dir.path().join(rec.file.as_ref().unwrap());
-    let err = check_sha256(&rec, dir.path()).unwrap_err();
+    let err = rec.check_sha256(dir.path()).unwrap_err();
     assert!(err.starts_with(&format!("reading {}:", path.display())));
 }
 
