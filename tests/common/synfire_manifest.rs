@@ -230,7 +230,7 @@ pub fn inventory(graph: &NirGraph) -> Vec<String> {
 }
 
 /// Format the SHA-256 of fixture bytes as lowercase hexadecimal.
-pub fn sha256_hex(bytes: &[u8]) -> String {
+fn sha256_hex(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
