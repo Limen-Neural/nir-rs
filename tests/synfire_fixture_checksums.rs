@@ -85,7 +85,8 @@ fn synfire_fixtures_match_manifest_sha256() {
             // Every committed record (`supported`, `unsupported-valid`,
             // `malformed`) vendors bytes that must hash-match the manifest.
             _ => {
-                synfire_manifest::check_sha256(&rec, Path::new(DIR))
+                let dir = Path::new(DIR);
+                synfire_manifest::check_sha256(&rec, dir)
                     .unwrap_or_else(|err| panic!("{l}: {err}"));
             }
         }
