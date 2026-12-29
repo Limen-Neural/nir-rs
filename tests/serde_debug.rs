@@ -118,6 +118,17 @@ fn rejects_conflicting_duplicate_node_in_subgraph() {
 }
 
 #[test]
+fn node_map_error_explains_expected_shape() {
+    let json = r#"{"nodes":[],"edges":[],"metadata":{}}"#;
+    let err = serde_json::from_str::<NirGraph>(json).unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("expected a map of uniquely named NIR nodes"),
+        "{err}"
+    );
+}
+
+#[test]
 fn representation_uses_wire_tags_and_shape_plus_typed_data() {
     let value = serde_json::to_value(finite_nested_graph()).unwrap();
 
