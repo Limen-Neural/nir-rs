@@ -57,9 +57,9 @@ indexmap = "2"
 thiserror = "2"
 # Maintained metno fork via package rename; the abandoned aldanor/hdf5 0.8 crate
 # (last released 2021) must not be used.
-hdf5 = { package = "hdf5-metno", version = "0.14.1", optional = true }
+hdf5 = { package = "hdf5-metno", version = "0.15.5", optional = true }
 serde = { version = "1", features = ["derive"], optional = true }
-hdf5-sys = { package = "hdf5-metno-sys", version = "0.12.3", optional = true }
+hdf5-sys = { package = "hdf5-metno-sys", version = "0.12.8", optional = true }
 tempfile = { version = "3", optional = true }
 # Used only by the HDF5 writer (Unix staging ownership checks). Optional so
 # graph-only consumers do not pull it under the default feature set.

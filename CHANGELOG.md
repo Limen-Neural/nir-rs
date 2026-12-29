@@ -8,6 +8,11 @@ for the **0.x** series as described under [Versioning](#versioning) below.
 
 ## [Unreleased]
 
+### Security
+
+- Require `hdf5-metno` 0.15.5 for optional HDF5 I/O and the Python oracle
+  to address [RUSTSEC-2026-0719](https://rustsec.org/advisories/RUSTSEC-2026-0719.html).
+
 ### Added
 
 - Opt-in type/shape checking aligned with Python `NIRGraph` (LIM-1313):
