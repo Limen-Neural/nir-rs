@@ -8,6 +8,13 @@ for the **0.x** series as described under [Versioning](#versioning) below.
 
 ## [Unreleased]
 
+### Breaking changes for 0.5.0
+
+- With the `hdf5` feature, `NirError` converts errors from `hdf5-metno`
+  0.15. Callers using `?` directly on HDF5 operations must update their
+  direct dependency to 0.15.5 or later within 0.15. The 0.14 error type
+  is distinct. NIR wire names and file layouts are unchanged.
+
 ### Security
 
 - Require `hdf5-metno` 0.15.5 for optional HDF5 I/O and the Python oracle

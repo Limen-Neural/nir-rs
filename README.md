@@ -76,12 +76,19 @@ Compatibility claims are **fixture-backed** (`tests/fixtures/`).
 nir-rs = "0.4.5"
 ```
 
-HDF5 `.nir` I/O (needs a system libhdf5, or a static build — see [File I/O](#file-io)):
+For HDF5 `.nir` I/O, use a checkout containing [the 0.5.0 security
+update](https://github.com/Limen-Neural/nir-rs/pull/83) until a patched
+release is available. Published 0.4.5 requires the affected 0.14 series.
+Adding a separate 0.15 dependency cannot update its reader.
 
 ```toml
 [dependencies]
-nir-rs = { version = "0.4.5", features = ["hdf5"] }
+nir-rs = { path = "../nir-rs", features = ["hdf5"] }
 ```
+
+The [File I/O](#file-io) static recipe applies to that patched checkout.
+If your code converts binding errors into `NirError` with `?`, also move
+your direct `hdf5-metno` dependency to 0.15.5.
 
 Debug Serde (JSON / RON / etc.; not a wire standard):
 
@@ -246,7 +253,7 @@ Without that feature the crate has no system dependencies:
 | Debian / Ubuntu | `apt install libhdf5-dev` |
 | Fedora | `dnf install hdf5-devel` |
 | macOS | `brew install hdf5` |
-| Anywhere | Depend on `hdf5-metno = { version = "0.15.5", features = ["static", "zlib"] }`. Cargo feature unification enables the vendored build for this crate too; `nir-rs` requires `hdf5-metno-sys >=0.12.8`, which supports the vendored HDF5 2.2.0. A dependency cannot enable `hdf5/static` through this crate's feature list alone; without `zlib` the vendored build has no gzip filter. |
+| Anywhere | Depend on `hdf5-metno = { version = "0.15.5", features = ["static", "zlib"] }`. Cargo feature unification enables the vendored build for this crate too; `nir-rs` requires `hdf5-metno-sys >=0.12.8`, which supports the bundled HDF5 build. A dependency cannot enable `hdf5/static` through this crate's feature list alone; without `zlib` the vendored build has no gzip filter. |
 
 Without the feature, `io::read` / `io::write` still exist and return
 `NirError::Unimplemented`, so downstream code compiles either way.

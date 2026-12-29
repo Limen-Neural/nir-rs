@@ -1,6 +1,6 @@
 [package]
 name = "nir-rs"
-version = "0.4.5"
+version = "0.5.0"
 edition = "2024"
 # True minimum supported Rust (measured floor, issue #70). This is a floor,
 # not the dev pin: rust-toolchain.toml and the non-MSRV CI jobs stay on 1.99.0

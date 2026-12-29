@@ -268,7 +268,7 @@ dependencies = [
 
 [[package]]
 name = "nir-rs"
-version = "0.4.5"
+version = "0.5.0"
 dependencies = [
  "hdf5-metno",
  "hdf5-metno-sys",
