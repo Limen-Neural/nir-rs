@@ -34,8 +34,8 @@ fn lif() -> NirNode {
 
 fn finite_nested_graph() -> NirGraph {
     let mut inner = NirGraph::new();
-    inner.insert_node("inner_input", input(vec![2])).unwrap();
     inner.insert_node("inner_output", output(vec![2])).unwrap();
+    inner.insert_node("inner_input", input(vec![2])).unwrap();
     inner.add_edge("inner_input", "inner_output");
 
     let mut graph = NirGraph::new();
@@ -62,7 +62,70 @@ fn finite_graph_round_trips_through_debug_json() {
     let decoded: NirGraph = serde_json::from_str(&json).unwrap();
 
     assert_eq!(decoded, graph);
+    // IndexMap equality ignores order. Check both maps in their original,
+    // deliberately non-alphabetical insertion order.
+    assert!(
+        decoded
+            .nodes
+            .keys()
+            .eq(["input", "lif", "subgraph", "output"])
+    );
+    let NirNode::Graph(inner) = &decoded.nodes["subgraph"] else {
+        panic!("expected a nested graph");
+    };
+    assert!(inner.nodes.keys().eq(["inner_output", "inner_input"]));
     decoded.validate_structure().unwrap();
+}
+
+// Keep the repeated keys in raw JSON: a serde_json::Value would collapse them.
+const IDENTICAL: &str = r#"{
+    "port": {"type":"Input","shape":[2],"metadata":{}},
+    "port": {"type":"Input","shape":[2],"metadata":{}}
+}"#;
+const CONFLICTING: &str = r#"{
+    "port": {"type":"Input","shape":[2],"metadata":{}},
+    "port": {"type":"Output","shape":[1],"metadata":{}}
+}"#;
+
+fn assert_duplicate_port(nodes: &str) {
+    let json = format!(r#"{{"nodes":{nodes},"edges":[],"metadata":{{}}}}"#);
+    let err = serde_json::from_str::<NirGraph>(&json).unwrap_err();
+    assert!(err.to_string().contains("duplicate node: port"), "{err}");
+}
+
+#[test]
+fn rejects_identical_duplicate_node() {
+    assert_duplicate_port(IDENTICAL);
+}
+
+#[test]
+fn rejects_conflicting_duplicate_node() {
+    assert_duplicate_port(CONFLICTING);
+}
+
+fn nested_nodes(nodes: &str) -> String {
+    format!(r#"{{"child":{{"type":"NIRGraph","nodes":{nodes},"edges":[],"metadata":{{}}}}}}"#)
+}
+
+#[test]
+fn rejects_identical_duplicate_node_in_subgraph() {
+    assert_duplicate_port(&nested_nodes(IDENTICAL));
+}
+
+#[test]
+fn rejects_conflicting_duplicate_node_in_subgraph() {
+    assert_duplicate_port(&nested_nodes(CONFLICTING));
+}
+
+#[test]
+fn node_map_error_explains_expected_shape() {
+    let json = r#"{"nodes":[],"edges":[],"metadata":{}}"#;
+    let err = serde_json::from_str::<NirGraph>(json).unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("expected a map of uniquely named NIR nodes"),
+        "{err}"
+    );
 }
 
 #[test]

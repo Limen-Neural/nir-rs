@@ -27,6 +27,8 @@ use std::collections::{HashMap, HashSet};
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct NirGraph {
     /// Named computational nodes (insertion-ordered).
+    /// Serde rejects repeated names within each graph, including subgraphs.
+    #[cfg_attr(feature = "serde", serde(deserialize_with = "deserialize_nodes"))]
     pub nodes: IndexMap<String, NirNode>,
     /// Directed edges as `(source_name, destination_name)`.
     pub edges: Vec<(String, String)>,
@@ -34,6 +36,42 @@ pub struct NirGraph {
     pub metadata: HashMap<String, MetadataValue>,
     /// Optional NIR version string (set when loading from HDF5 in v0.3).
     pub version: Option<String>,
+}
+
+#[cfg(feature = "serde")]
+fn deserialize_nodes<'de, D>(
+    deserializer: D,
+) -> std::result::Result<IndexMap<String, NirNode>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::{Error, MapAccess, Visitor};
+
+    struct NodesVisitor;
+
+    impl<'de> Visitor<'de> for NodesVisitor {
+        type Value = IndexMap<String, NirNode>;
+
+        fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            formatter.write_str("a map of uniquely named NIR nodes")
+        }
+
+        fn visit_map<M>(self, mut map: M) -> std::result::Result<Self::Value, M::Error>
+        where
+            M: MapAccess<'de>,
+        {
+            let mut nodes = IndexMap::new();
+            while let Some(name) = map.next_key::<String>()? {
+                if nodes.contains_key(&name) {
+                    return Err(M::Error::custom(NirError::DuplicateNode(name)));
+                }
+                nodes.insert(name, map.next_value()?);
+            }
+            Ok(nodes)
+        }
+    }
+
+    deserializer.deserialize_map(NodesVisitor)
 }
 
 impl NirGraph {
