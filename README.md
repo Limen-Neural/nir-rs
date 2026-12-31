@@ -5,6 +5,7 @@
 [![CI](https://github.com/Limen-Neural/nir-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/Limen-Neural/nir-rs/actions)
 [![Codecov](https://codecov.io/gh/Limen-Neural/nir-rs/graph/badge.svg)](https://app.codecov.io/gh/Limen-Neural/nir-rs)
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/93c7a013efe74f2f9f28f18f845d5c67)](https://app.codacy.com/gh/Limen-Neural/nir-rs/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
+[![CodeFactor grade](https://www.codefactor.io/repository/github/limen-neural/nir-rs/badge)](https://www.codefactor.io/repository/github/limen-neural/nir-rs)
 [![Maintainability](https://qlty.sh/gh/Limen-Neural/projects/nir-rs/maintainability.svg)](https://qlty.sh/gh/Limen-Neural/projects/nir-rs)
 [![crates.io](https://img.shields.io/crates/v/nir-rs.svg)](https://crates.io/crates/nir-rs)
 [![docs.rs](https://docs.rs/nir-rs/badge.svg)](https://docs.rs/nir-rs)
