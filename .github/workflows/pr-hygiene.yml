@@ -23,6 +23,7 @@ jobs:
           pull="repos/$GITHUB_REPOSITORY/pulls/$number"
           unassigned="$(gh api "$pull" --jq '.state == "open" and (.assignees | length == 0)')"
           if [[ "$unassigned" == true ]]; then
+            # Best-effort: GitHub may add rmems alongside a maintainer assigned after the GET.
             gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$number/assignees" \
               -f 'assignees[]=rmems' --silent
           fi
