@@ -69,9 +69,10 @@ Separate workflow: [`.github/workflows/package.yml`](.github/workflows/package.y
 
 - **Package job** validates the crates.io *artifact* boundary, not only the
   checkout (licenses, README, fixtures, default-feature tests from the pack).
-- **Semver job** compares the public API to crates.io **`0.4.4`**. Bump the
-  registry baseline when cutting a release so the gate always covers the latest
-  public API.
+- **Semver job** compares the public API to crates.io **`0.4.5`**. Let
+  `cargo-semver-checks` infer the release type from the crate versions.
+  Update all three baselines after each release so the gate covers the
+  latest published API.
 
 **Escape hatch (deliberate breaks):** during `0.x`, intentional public API
 breaks require a **minor** bump (e.g. `0.4.0` → `0.5.0`), not a silent patch.

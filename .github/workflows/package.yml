@@ -160,28 +160,27 @@ jobs:
       - name: Install cargo-semver-checks
         run: cargo install cargo-semver-checks --locked --version 0.50.0
 
-      - name: Check public API vs crates.io 0.4.4 (default)
+      # Infer the release type from Cargo.toml and the latest published version.
+      # The 0.5.0 HDF5 error conversion is an intentional pre-1.0 breaking change.
+      - name: Check public API vs crates.io 0.4.5 (default)
         run: |
           cargo semver-checks check-release \
             --package nir-rs \
-            --baseline-version 0.4.4 \
-            --release-type patch \
+            --baseline-version 0.4.5 \
             --default-features
 
-      - name: Check public API vs crates.io 0.4.4 (serde)
+      - name: Check public API vs crates.io 0.4.5 (serde)
         run: |
           cargo semver-checks check-release \
             --package nir-rs \
-            --baseline-version 0.4.4 \
-            --release-type patch \
+            --baseline-version 0.4.5 \
             --only-explicit-features \
             --features serde
 
-      - name: Check public API vs crates.io 0.4.4 (serde and hdf5)
+      - name: Check public API vs crates.io 0.4.5 (serde and hdf5)
         run: |
           cargo semver-checks check-release \
             --package nir-rs \
-            --baseline-version 0.4.4 \
-            --release-type patch \
+            --baseline-version 0.4.5 \
             --only-explicit-features \
             --features serde,hdf5
