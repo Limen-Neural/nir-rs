@@ -7,6 +7,7 @@ and what each release line claims.
 
 | nir-rs line | Git tag / crates.io | Upstream NIR (fixtures) | Notes |
 |-------------|---------------------|-------------------------|--------|
+| **0.5.0** | Unreleased | Committed fixtures | HDF5 callers using `From<hdf5::Error>` must use `hdf5-metno` 0.15.5 or newer within 0.15 |
 | **0.4.5** | `v0.4.5` / crates.io **0.4.5** | Paper fixtures from neuromorphs/NIR @ `7883c3c` plus five pinned Synfire registry artifacts (see `tests/fixtures/README.md`) | Current published release: HDF5 read hardening and untrusted-file guidance; fixture-backed compatibility only |
 | 0.4.4 | `v0.4.4` / crates.io **0.4.4** | Paper fixtures from neuromorphs/NIR @ `7883c3c` | Previous published release: graph model, validation, HDF5 I/O, Serde DX |
 | 0.4.3 | `v0.4.3` / crates.io **0.4.3** | Same paper fixture commit | Previous published release |

@@ -160,28 +160,31 @@ jobs:
       - name: Install cargo-semver-checks
         run: cargo install cargo-semver-checks --locked --version 0.50.0
 
-      - name: Check public API vs crates.io 0.4.4 (default)
+      # Keep compatibility lints active throughout 0.5.0 development. Inferring
+      # a major bump from 0.4.5 to 0.5.0 would skip every lint in all three jobs.
+      # The HDF5 conversion change is documented separately in CHANGELOG.md.
+      - name: Check public API vs crates.io 0.4.5 (default)
         run: |
           cargo semver-checks check-release \
             --package nir-rs \
-            --baseline-version 0.4.4 \
+            --baseline-version 0.4.5 \
             --release-type patch \
             --default-features
 
-      - name: Check public API vs crates.io 0.4.4 (serde)
+      - name: Check public API vs crates.io 0.4.5 (serde)
         run: |
           cargo semver-checks check-release \
             --package nir-rs \
-            --baseline-version 0.4.4 \
+            --baseline-version 0.4.5 \
             --release-type patch \
             --only-explicit-features \
             --features serde
 
-      - name: Check public API vs crates.io 0.4.4 (serde and hdf5)
+      - name: Check public API vs crates.io 0.4.5 (serde and hdf5)
         run: |
           cargo semver-checks check-release \
             --package nir-rs \
-            --baseline-version 0.4.4 \
+            --baseline-version 0.4.5 \
             --release-type patch \
             --only-explicit-features \
             --features serde,hdf5

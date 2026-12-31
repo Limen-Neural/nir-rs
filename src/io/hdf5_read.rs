@@ -1050,18 +1050,15 @@ fn group_nlinks(group: &Group, context: &str) -> Result<Option<usize>> {
 /// resolve to external links, so both are rejected.
 fn validate_group_links(group: &Group, context: &str) -> Result<()> {
     let bad_link = group
-        .iter_visit_default(
-            None,
-            |_group, name, info, found: &mut Option<(String, &'static str)>| match info.link_type {
-                hdf5::LinkType::External => {
-                    *found = Some((name.to_owned(), "external"));
-                    false
-                }
-                hdf5::LinkType::Soft => {
-                    *found = Some((name.to_owned(), "soft"));
-                    false
-                }
-                hdf5::LinkType::Hard => true,
+        .find_link(
+            hdf5::IndexType::Name,
+            hdf5::IterationOrder::Native,
+            |name, info| {
+                Ok(match info.link_type {
+                    hdf5::LinkType::External => Some((name.to_owned(), "external")),
+                    hdf5::LinkType::Soft => Some((name.to_owned(), "soft")),
+                    hdf5::LinkType::Hard => None,
+                })
             },
         )
         .map_err(|e| NirError::Io(format!("{context}: cannot inspect group links: {e}")))?;
